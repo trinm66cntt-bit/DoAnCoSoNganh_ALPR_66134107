@@ -1,6 +1,6 @@
 @model AlprWebMvc.Models.GateMonitorPageViewModel
 @{
-    ViewData["Title"] = "Giam sat truc cong";
+    ViewData["Title"] = "Giám sát trực cổng";
     string AlertClass(byte code) => code switch
     {
         0 => "alert-success",
@@ -12,12 +12,12 @@
 }
 
 <div class="d-flex justify-content-between align-items-center mb-3">
-    <h5 class="mb-0 fw-bold">MAN HINH 1: GIAM SAT TRUC CONG &amp; NHAN DIEN BIEN SO (MVP)</h5>
+    <h5 class="mb-0 fw-bold">MÀN HÌNH 1: GIÁM SÁT TRỰC CỔNG &amp; NHẬN DIỆN BIỂN SỐ (BẢN SƠ BỘ MVP)</h5>
     <div class="d-flex gap-2 align-items-center">
         <span class="badge @(Model.AiOnline ? "bg-success" : "bg-danger")">
             Python AI (127.0.0.1:8000): @(Model.AiOnline ? "ONLINE" : "OFFLINE")
         </span>
-        <span class="badge bg-primary">Xe dang trong bai: @Model.ActiveVehicleCount</span>
+        <span class="badge bg-primary">Xe đang trong bãi: @Model.ActiveVehicleCount</span>
     </div>
 </div>
 
@@ -33,13 +33,13 @@
 <div class="row g-3">
     <div class="col-12 col-lg-5">
         <div class="card shadow-sm mb-3">
-            <div class="card-header bg-white fw-semibold">Thu nhan anh tai cong &amp; goi Python ONNX AI</div>
+            <div class="card-header bg-white fw-semibold">Thu nhận ảnh tại cổng &amp; gọi dịch vụ Python ONNX AI</div>
             <div class="card-body">
                 <form asp-action="RecognizeUpload" method="post" enctype="multipart/form-data">
                     @Html.AntiForgeryToken()
                     <div class="row g-2 mb-2">
                         <div class="col-md-7">
-                            <label class="form-label small fw-semibold">Lan cong (CongKiemSoat)</label>
+                            <label class="form-label small fw-semibold">Làn cổng (CongKiemSoat)</label>
                             <select name="maCong" class="form-select form-select-sm">
                                 @foreach (var g in Model.Gates)
                                 {
@@ -48,42 +48,42 @@
                             </select>
                         </div>
                         <div class="col-md-5">
-                            <label class="form-label small fw-semibold">Huong qua cong</label>
+                            <label class="form-label small fw-semibold">Hướng qua cổng</label>
                             <select name="huongVaoRa" class="form-select form-select-sm">
-                                <option value="1" selected="@(Model.SelectedHuongVaoRa == 1)">1 - Luot VAO (ENTRY)</option>
-                                <option value="2" selected="@(Model.SelectedHuongVaoRa == 2)">2 - Luot RA (EXIT)</option>
+                                <option value="1" selected="@(Model.SelectedHuongVaoRa == 1)">1 - Lượt VÀO (ENTRY)</option>
+                                <option value="2" selected="@(Model.SelectedHuongVaoRa == 2)">2 - Lượt RA (EXIT)</option>
                             </select>
                         </div>
                     </div>
                     <div class="row g-2 mb-2">
                         <div class="col-md-6">
-                            <label class="form-label small fw-semibold">Nguon dong luc (PCCC)</label>
+                            <label class="form-label small fw-semibold">Nguồn động lực (PCCC)</label>
                             <select name="loaiNhienLieu" class="form-select form-select-sm">
-                                <option value="1" selected="@(Model.SelectedLoaiNhienLieu == 1)">1 - Xe xang/dau (ICE)</option>
-                                <option value="2" selected="@(Model.SelectedLoaiNhienLieu == 2)">2 - Xe dien (EV - PCCC)</option>
+                                <option value="1" selected="@(Model.SelectedLoaiNhienLieu == 1)">1 - Xe xăng/dầu (ICE)</option>
+                                <option value="2" selected="@(Model.SelectedLoaiNhienLieu == 2)">2 - Xe điện (EV - PCCC)</option>
                             </select>
                         </div>
                         <div class="col-md-6 d-flex align-items-end gap-3 pb-1">
                             <div class="form-check">
                                 <input class="form-check-input" type="checkbox" name="enablePreprocess" value="true" checked="@Model.EnablePreprocess" id="chkPrep" />
-                                <label class="form-check-label small" for="chkPrep">Tien xu ly</label>
+                                <label class="form-check-label small" for="chkPrep">Tiền xử lý</label>
                             </div>
                             <div class="form-check">
                                 <input class="form-check-input" type="checkbox" name="enableFsm" value="true" checked="@Model.EnableFsm" id="chkFsm" />
-                                <label class="form-check-label small" for="chkFsm">FSM VN</label>
+                                <label class="form-check-label small" for="chkFsm">FSM biển VN</label>
                             </div>
                         </div>
                     </div>
                     <div class="input-group input-group-sm mb-2">
                         <input type="file" name="plateImage" accept=".jpg,.jpeg,.png" class="form-control" required />
-                        <button type="submit" class="btn btn-primary fw-semibold">Nhan dien &amp; Luu SQL</button>
+                        <button type="submit" class="btn btn-primary fw-semibold">Nhận diện &amp; Lưu SQL</button>
                     </div>
                 </form>
 
                 @if (!string.IsNullOrEmpty(Model.SavedFullImageUrl))
                 {
                     <div class="mt-2">
-                        <img src="@Model.SavedFullImageUrl" class="camera-stream-frame rounded border" alt="Anh toan canh" />
+                        <img src="@Model.SavedFullImageUrl" class="camera-stream-frame rounded border" alt="Ảnh toàn cảnh phương tiện" />
                     </div>
                 }
                 @if (Model.LastAiResult != null)
@@ -92,15 +92,15 @@
                         <div class="col-5">
                             @if (!string.IsNullOrEmpty(Model.SavedCropImageUrl))
                             {
-                                <img src="@Model.SavedCropImageUrl" class="plate-crop-frame rounded border" alt="Anh cat bien" />
+                                <img src="@Model.SavedCropImageUrl" class="plate-crop-frame rounded border" alt="Ảnh cắt biển số" />
                             }
                         </div>
                         <div class="col-7 small">
-                            <div><strong>OCR Goc:</strong> <span class="font-monospace text-muted">@Model.LastAiResult.RawOcr</span></div>
+                            <div><strong>OCR Gốc:</strong> <span class="font-monospace text-muted">@Model.LastAiResult.RawOcr</span></div>
                             <div><strong>Sau FSM:</strong> <span class="fs-5 fw-bold font-monospace text-primary">@Model.LastAiResult.PostProcessedPlate</span></div>
                             <div>
-                                <span class="badge bg-info text-dark">Tin cay: @Model.LastAiResult.Confidence%</span>
-                                <span class="badge bg-secondary">Tre: @Model.LastAiResult.LatencyMs ms</span>
+                                <span class="badge bg-info text-dark">Tin cậy: @Model.LastAiResult.Confidence%</span>
+                                <span class="badge bg-secondary">Trễ: @Model.LastAiResult.LatencyMs ms</span>
                                 <span class="badge bg-dark">@Model.LastAiResult.VehicleTypeCode | @Model.LastAiResult.DominantColor</span>
                             </div>
                         </div>
@@ -115,7 +115,7 @@
         {
             <div class="alert @AlertClass(Model.LastDbResult.CoCanhBao) shadow-sm">
                 <div class="d-flex justify-content-between align-items-center">
-                    <strong class="fs-5">@Model.LastDbResult.BienSoChinhThuc (Luot #@Model.LastDbResult.MaNhatKyMoi)</strong>
+                    <strong class="fs-5">@Model.LastDbResult.BienSoChinhThuc (Lượt #@Model.LastDbResult.MaNhatKyMoi)</strong>
                     <span class="badge bg-dark">CoCanhBao = @Model.LastDbResult.CoCanhBao</span>
                 </div>
                 <div class="mt-1">@Model.LastDbResult.ThongDiepKetQua</div>
@@ -124,11 +124,11 @@
             <div class="row g-2 mb-3">
                 <div class="col-6">
                     <div class="card h-100">
-                        <div class="card-header py-1 small fw-bold">ANH LUC VAO (Doi ung)</div>
+                        <div class="card-header py-1 small fw-bold">ẢNH LÚC VÀO (Đối ứng)</div>
                         <div class="card-body p-2 small">
                             @if (!string.IsNullOrEmpty(Model.LastDbResult.AnhToanCanhLucVao) && Model.LastDbResult.AnhToanCanhLucVao.StartsWith("/uploads/"))
                             {
-                                <img src="@Model.LastDbResult.AnhToanCanhLucVao" class="compare-photo-frame rounded" alt="Anh luc vao" />
+                                <img src="@Model.LastDbResult.AnhToanCanhLucVao" class="compare-photo-frame rounded" alt="Ảnh lúc vào" />
                             }
                             else
                             {
@@ -141,11 +141,11 @@
                 </div>
                 <div class="col-6">
                     <div class="card h-100">
-                        <div class="card-header py-1 small fw-bold">ANH HIEN TAI TAI CONG</div>
+                        <div class="card-header py-1 small fw-bold">ẢNH HIỆN TẠI TẠI CỔNG</div>
                         <div class="card-body p-2 small">
                             @if (!string.IsNullOrEmpty(Model.SavedFullImageUrl))
                             {
-                                <img src="@Model.SavedFullImageUrl" class="compare-photo-frame rounded" alt="Anh hien tai" />
+                                <img src="@Model.SavedFullImageUrl" class="compare-photo-frame rounded" alt="Ảnh hiện tại" />
                             }
                         </div>
                     </div>
@@ -153,12 +153,12 @@
             </div>
 
             <div class="card shadow-sm mb-3 border-warning">
-                <div class="card-header bg-warning-subtle fw-semibold">Sua bien so thu cong nhanh (1 phim Enter -> sp_SuaBienSoThuCong &amp; Audit Log)</div>
+                <div class="card-header bg-warning-subtle fw-semibold">Sửa biển số thủ công nhanh (1 phím Enter &rarr; sp_SuaBienSoThuCong &amp; Audit Log)</div>
                 <div class="card-body">
                     @if (Model.LastAiResult != null && (Model.LastAiResult.TopCandidates.Any() || Model.LastAiResult.DualCandidates.Any()))
                     {
                         <div class="mb-2 small">
-                            <span class="fw-semibold">Goi y Levenshtein / Dual-Candidate:</span>
+                            <span class="fw-semibold">Gợi ý Levenshtein / Dual-Candidate:</span>
                             @foreach (var c in Model.LastAiResult.TopCandidates)
                             {
                                 <button type="button" class="btn btn-sm btn-outline-dark me-1 mb-1 btn-cand" data-plate="@c.Plate">@c.Plate (d=@c.Distance)</button>
@@ -174,15 +174,15 @@
                         <input type="hidden" name="maNhatKy" value="@Model.LastDbResult.MaNhatKyMoi" />
                         <input type="hidden" name="thoiGianThaoTacGiay" value="2" />
                         <div class="col-md-4">
-                            <label class="form-label small fw-semibold">Bien so chinh thuc moi</label>
+                            <label class="form-label small fw-semibold">Biển số chính thức mới</label>
                             <input type="text" id="txtBienSoMoi" name="bienSoMoi" value="@Model.LastDbResult.BienSoChinhThuc" class="form-control form-control-sm font-monospace fw-bold text-uppercase" required />
                         </div>
                         <div class="col-md-5">
-                            <label class="form-label small fw-semibold">Ly do sua tay</label>
-                            <input type="text" name="lyDoSua" value="Bun mo / doi chieu mat truc tiep tai cong" class="form-control form-control-sm" required />
+                            <label class="form-label small fw-semibold">Lý do sửa tay</label>
+                            <input type="text" name="lyDoSua" value="Biển mờ / đối chiếu mắt trực tiếp tại cổng" class="form-control form-control-sm" required />
                         </div>
                         <div class="col-md-3">
-                            <button type="submit" class="btn btn-warning btn-sm w-100 fw-semibold">Enter: Luu sua tay</button>
+                            <button type="submit" class="btn btn-warning btn-sm w-100 fw-semibold">Enter: Lưu sửa tay</button>
                         </div>
                     </form>
                 </div>
@@ -191,19 +191,19 @@
 
         <div class="card shadow-sm">
             <div class="card-header bg-white fw-semibold d-flex justify-content-between">
-                <span>8 luot qua cong gan nhat (DB_NhanDienBienSo)</span>
-                <a asp-controller="NhatKyVaoRas" asp-action="Index" class="small">Xem tat ca &amp; Loc &rarr;</a>
+                <span>8 lượt qua cổng gần nhất (DB_NhanDienBienSo)</span>
+                <a asp-controller="NhatKyVaoRas" asp-action="Index" class="small">Xem tất cả &amp; Lọc &rarr;</a>
             </div>
             <div class="table-responsive">
                 <table class="table table-sm table-hover table-bordered mb-0 small align-middle">
                     <thead class="table-light">
                         <tr>
                             <th>#</th>
-                            <th>Thoi gian</th>
-                            <th>Huong</th>
-                            <th>OCR Goc &rarr; Chinh thuc</th>
-                            <th>Tre (ms)</th>
-                            <th>Trang thai</th>
+                            <th>Thời gian</th>
+                            <th>Hướng</th>
+                            <th>OCR Gốc &rarr; Chính thức</th>
+                            <th>Trễ (ms)</th>
+                            <th>Trạng thái</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -218,18 +218,18 @@
                                     <strong class="font-monospace">@item.BienSoChinhThuc</strong>
                                     @if (item.DaSuaTay)
                                     {
-                                        <span class="badge bg-dark">Sua tay</span>
+                                        <span class="badge bg-dark">Sửa tay</span>
                                     }
                                 </td>
                                 <td>@item.DoTreXuLyMs</td>
                                 <td>
                                     @if (item.CoCanhBao == 0)
                                     {
-                                        <span class="badge bg-success">Hop le</span>
+                                        <span class="badge bg-success">Hợp lệ</span>
                                     }
                                     else
                                     {
-                                        <span class="badge bg-danger">Canh bao (@item.CoCanhBao)</span>
+                                        <span class="badge bg-danger">Cảnh báo (@item.CoCanhBao)</span>
                                     }
                                 </td>
                             </tr>
