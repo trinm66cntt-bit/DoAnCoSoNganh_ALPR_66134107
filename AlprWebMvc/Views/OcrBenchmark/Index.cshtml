@@ -1,0 +1,67 @@
+﻿@model OcrBenchmarkPageViewModel
+@functions {
+    static string Mask(string? p, bool on)
+    {
+        if (string.IsNullOrEmpty(p) || !on) return p ?? "";
+        if (p.Length <= 4) return new string('*', p.Length);
+        var mid = p.Substring(2, p.Length - 4).Select(c => char.IsDigit(c) ? '*' : c).ToArray();
+        return p.Substring(0, 2) + new string(mid) + p.Substring(p.Length - 2);
+    }
+}
+@{ ViewData["Title"] = "Thực nghiệm OCR"; var mask = Model.MaskPlates; }
+<h5 class="fw-bold mb-3">Thực nghiệm OCR &amp; Kiểm thử hàng loạt (CLO3/CLO4)</h5>
+@if (!string.IsNullOrEmpty(Model.ErrorMessage)) { <div class="alert alert-danger">@Model.ErrorMessage</div> }
+
+<div class="card shadow-sm mb-3"><div class="card-body">
+    <form method="post" asp-action="RunBatchTest" class="d-flex flex-wrap gap-3 align-items-center">
+        <span class="badge @(Model.AiOnline ? "bg-success" : "bg-danger")">Python AI: @(Model.AiOnline ? "Online" : "Offline")</span>
+        <div class="form-check"><input class="form-check-input" type="checkbox" id="enablePreprocess" name="enablePreprocess" value="true" @(Model.EnablePreprocess ? "checked" : "") /><label class="form-check-label" for="enablePreprocess">Tiền xử lý ảnh</label></div>
+        <div class="form-check"><input class="form-check-input" type="checkbox" id="enableFsm" name="enableFsm" value="true" @(Model.EnableFsm ? "checked" : "") /><label class="form-check-label" for="enableFsm">Hậu xử lý FSM (TT58/TT24)</label></div>
+        <div class="form-check"><input class="form-check-input" type="checkbox" id="maskPlates" name="maskPlates" value="true" @(Model.MaskPlates ? "checked" : "") /><label class="form-check-label" for="maskPlates">Che số giữa biển (CLO4 riêng tư)</label></div>
+        <button type="submit" class="btn btn-primary" onclick="this.innerText='Đang chạy...';">Chạy kiểm thử 15 ảnh mẫu (Python AI)</button>
+    </form>
+</div></div>
+
+@if (Model.Result is { } r)
+{
+    <div class="row g-3 mb-3">
+        <div class="col-6 col-md-3"><div class="card card-body shadow-sm"><div class="small text-muted">Tổng ảnh</div><div class="fs-3 fw-bold">@r.Total</div></div></div>
+        <div class="col-6 col-md-3"><div class="card card-body shadow-sm"><div class="small text-muted">Phát hiện biển</div><div class="fs-3 fw-bold">@r.DetectedCount</div></div></div>
+        <div class="col-6 col-md-3"><div class="card card-body shadow-sm"><div class="small text-muted">Đúng định dạng VN</div><div class="fs-3 fw-bold">@r.ValidVnFormatCount</div></div></div>
+        <div class="col-6 col-md-3"><div class="card card-body shadow-sm"><div class="small text-muted">Độ trễ TB</div><div class="fs-3 fw-bold">@r.AvgLatencyMs.ToString("0.#") ms</div></div></div>
+    </div>
+    <div class="card shadow-sm mb-3"><div class="card-header bg-white fw-semibold">Kết quả từng ảnh @(mask ? "(đã che số giữa biển)" : "(hiển thị đầy đủ)")</div>
+    <div class="table-responsive"><table class="table table-sm table-striped mb-0 align-middle">
+        <thead class="table-dark"><tr><th>Tệp</th><th>Phát hiện</th><th>OCR thô</th><th>Sau hậu xử lý</th><th>Tin cậy</th><th>Độ trễ</th><th>Điều kiện ảnh</th><th>Loại xe</th><th>Định dạng</th></tr></thead>
+        <tbody>
+        @foreach (var it in r.Items)
+        {
+            <tr><td>@it.Filename</td>
+                <td>@if (it.Detected) { <span class="badge bg-success">Có</span> } else { <span class="badge bg-secondary">Không</span> }</td>
+                <td>@Mask(it.RawOcr, mask)</td><td class="fw-semibold">@Mask(it.PostProcessedPlate, mask)</td>
+                <td>@it.Confidence.ToString("0.##")</td><td>@it.LatencyMs ms</td><td>@it.ImageCondition</td><td>@it.VehicleTypeCode</td><td>@it.PlateFormat</td></tr>
+        }
+        </tbody></table></div></div>
+}
+
+<div class="card shadow-sm mb-3"><div class="card-header bg-white fw-semibold">Độ chính xác OCR theo điều kiện ảnh (sp_ThongKeSaiSoOCRTheoDieuKienAnh)</div>
+<div class="table-responsive"><table class="table table-sm table-striped mb-0">
+    <thead class="table-light"><tr><th>Điều kiện</th><th>Mô tả</th><th>Số mẫu</th><th>Chính xác OCR gốc %</th><th>Sau hậu xử lý %</th><th>Ca sửa tay</th><th>Tin cậy TB</th><th>Độ trễ TB</th></tr></thead>
+    <tbody>
+    @foreach (var s in Model.OcrStats)
+    {
+        <tr><td>@s.DieuKienAnh</td><td>@s.MoTaDieuKienAnh</td><td>@s.TongSoMau</td><td>@s.TyLeChinhXacOCRGoc.ToString("0.##")</td>
+            <td class="fw-semibold text-success">@s.TyLeChinhXacSauHauXuLy.ToString("0.##")</td><td>@s.SoCaPhaiSuaTay</td><td>@s.DoTinCayTrungBinh.ToString("0.##")</td><td>@s.DoTreTrungBinhMs ms</td></tr>
+    }
+    @if (Model.OcrStats.Count == 0) { <tr><td colspan="8" class="text-center text-muted py-3">Chưa có dữ liệu.</td></tr> }
+    </tbody></table></div></div>
+
+<div class="card shadow-sm"><div class="card-header bg-white fw-semibold">Phân tích cặp ký tự dễ nhầm (Confusion Pairs - CLO3/CLO4)</div>
+<div class="table-responsive"><table class="table table-sm table-striped mb-0">
+    <thead class="table-light"><tr><th>Cặp nhầm</th><th>Nguyên nhân</th><th>Biện pháp khắc phục</th></tr></thead>
+    <tbody>
+    @foreach (var p in Model.ConfusionPairs)
+    {
+        <tr><td class="fw-semibold">@p.Pair</td><td>@p.Nguyenhan</td><td>@p.BienPhapKhacPhuc</td></tr>
+    }
+    </tbody></table></div></div>

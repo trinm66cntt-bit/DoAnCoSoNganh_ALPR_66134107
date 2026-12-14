@@ -1,0 +1,16 @@
+﻿@model DanhSachDenModel
+@{ ViewData["Title"] = "Xóa danh sách đen"; }
+<h5 class="fw-bold mb-3 text-danger">Xác nhận xóa khỏi danh sách đen</h5>
+<partial name="_Alerts" />
+<div class="card card-body shadow-sm">
+    <dl class="row mb-3">
+        <dt class="col-sm-3">Mã</dt><dd class="col-sm-9">@Model.MaDSDen</dd>
+        <dt class="col-sm-3">Biển số</dt><dd class="col-sm-9">@Model.BienSoCanhBao</dd>
+        <dt class="col-sm-3">Mức độ</dt><dd class="col-sm-9"><partial name="_Badge" model="Model.MucDoCanhBao" /></dd>
+        <dt class="col-sm-3">Lý do</dt><dd class="col-sm-9">@Model.LyDoDuaVao</dd>
+    </dl>
+    <form asp-action="Delete" asp-route-id="@Model.MaDSDen" method="post">
+        <button type="submit" class="btn btn-danger">Xóa</button>
+        <a class="btn btn-outline-secondary" asp-action="Index">Hủy</a>
+    </form>
+</div>

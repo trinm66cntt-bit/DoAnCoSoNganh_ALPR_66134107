@@ -1,0 +1,10 @@
+﻿@model DanhSachDenModel
+@using Microsoft.AspNetCore.Mvc.Rendering
+<div class="row g-3">
+    <div class="col-md-4"><label asp-for="BienSoCanhBao" class="form-label"></label><input asp-for="BienSoCanhBao" class="form-control" /><span asp-validation-for="BienSoCanhBao" class="text-danger small"></span></div>
+    <div class="col-md-4"><label asp-for="MucDoCanhBao" class="form-label"></label><select asp-for="MucDoCanhBao" class="form-select" asp-items="(SelectList)ViewBag.MucDo"></select></div>
+    <div class="col-md-4"><label asp-for="MaNVTao" class="form-label"></label><select asp-for="MaNVTao" class="form-select" asp-items="(SelectList)ViewBag.MaNVTao"></select></div>
+    <div class="col-12"><label asp-for="LyDoDuaVao" class="form-label"></label><textarea asp-for="LyDoDuaVao" class="form-control" rows="2"></textarea><span asp-validation-for="LyDoDuaVao" class="text-danger small"></span></div>
+    <div class="col-12 form-check ms-2"><input asp-for="DangKichHoat" class="form-check-input" /><label asp-for="DangKichHoat" class="form-check-label"></label></div>
+</div>
+<div class="mt-3"><button type="submit" class="btn btn-primary">Lưu</button> <a class="btn btn-outline-secondary" asp-action="Index">Quay lại</a></div>

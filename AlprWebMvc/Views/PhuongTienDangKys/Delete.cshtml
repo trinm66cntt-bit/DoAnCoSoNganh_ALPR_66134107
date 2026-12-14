@@ -1,0 +1,17 @@
+﻿@model PhuongTienDangKyModel
+@{ ViewData["Title"] = "Xóa xe đăng ký"; }
+<h5 class="fw-bold mb-3 text-danger">Xác nhận xóa xe đăng ký</h5>
+<partial name="_Alerts" />
+<div class="card card-body shadow-sm">
+    <dl class="row mb-3">
+        <dt class="col-sm-3">Mã</dt><dd class="col-sm-9">@Model.MaPT</dd>
+        <dt class="col-sm-3">Biển số</dt><dd class="col-sm-9">@Model.BienSoDangKy</dd>
+        <dt class="col-sm-3">Người đăng ký</dt><dd class="col-sm-9">@Model.HoTenNguoiDangKy</dd>
+        <dt class="col-sm-3">Loại xe</dt><dd class="col-sm-9">@(Model.TenLoaiPT ?? Model.MaLoaiPT)</dd>
+        <dt class="col-sm-3">Nhiên liệu</dt><dd class="col-sm-9">@PhuongTienDangKyModel.NhienLieuText(Model.LoaiNhienLieu)</dd>
+    </dl>
+    <form asp-action="Delete" asp-route-id="@Model.MaPT" method="post">
+        <button type="submit" class="btn btn-danger">Xóa</button>
+        <a class="btn btn-outline-secondary" asp-action="Index">Hủy</a>
+    </form>
+</div>

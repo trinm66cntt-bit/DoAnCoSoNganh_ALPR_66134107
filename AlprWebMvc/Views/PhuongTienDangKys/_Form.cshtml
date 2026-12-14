@@ -1,0 +1,17 @@
+﻿@model PhuongTienDangKyModel
+@using Microsoft.AspNetCore.Mvc.Rendering
+<div class="row g-3">
+    <div class="col-md-4"><label asp-for="BienSoDangKy" class="form-label"></label><input asp-for="BienSoDangKy" class="form-control" /><span asp-validation-for="BienSoDangKy" class="text-danger small"></span></div>
+    <div class="col-md-4"><label asp-for="DinhDangBien" class="form-label"></label><select asp-for="DinhDangBien" class="form-select" asp-items="(SelectList)ViewBag.DinhDangBien"></select></div>
+    <div class="col-md-4"><label asp-for="MaLoaiPT" class="form-label"></label><select asp-for="MaLoaiPT" class="form-select" asp-items="(SelectList)ViewBag.MaLoaiPT"></select></div>
+    <div class="col-md-6"><label asp-for="HoTenNguoiDangKy" class="form-label"></label><input asp-for="HoTenNguoiDangKy" class="form-control" /><span asp-validation-for="HoTenNguoiDangKy" class="text-danger small"></span></div>
+    <div class="col-md-3"><label asp-for="MaSoDinhDanh" class="form-label"></label><input asp-for="MaSoDinhDanh" class="form-control" /></div>
+    <div class="col-md-3"><label asp-for="DienThoaiLienHe" class="form-label"></label><input asp-for="DienThoaiLienHe" class="form-control" /></div>
+    <div class="col-md-4"><label asp-for="MauSacDangKy" class="form-label"></label><input asp-for="MauSacDangKy" class="form-control" /></div>
+    <div class="col-md-4"><label asp-for="NhanHieuXe" class="form-label"></label><input asp-for="NhanHieuXe" class="form-control" /></div>
+    <div class="col-md-4"><label asp-for="LoaiNhienLieu" class="form-label"></label><select asp-for="LoaiNhienLieu" class="form-select" asp-items="(SelectList)ViewBag.LoaiNhienLieu"></select></div>
+    <div class="col-md-4"><label asp-for="NgayHieuLuc" class="form-label"></label><input asp-for="NgayHieuLuc" type="date" class="form-control" /></div>
+    <div class="col-md-4"><label asp-for="NgayHetHan" class="form-label"></label><input asp-for="NgayHetHan" type="date" class="form-control" /></div>
+    <div class="col-md-4"><label asp-for="TrangThaiDangKy" class="form-label"></label><select asp-for="TrangThaiDangKy" class="form-select" asp-items="(SelectList)ViewBag.TrangThaiDangKy"></select></div>
+</div>
+<div class="mt-3"><button type="submit" class="btn btn-primary">Lưu</button> <a class="btn btn-outline-secondary" asp-action="Index">Quay lại</a></div>

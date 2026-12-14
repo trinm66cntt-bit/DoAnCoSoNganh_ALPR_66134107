@@ -342,4 +342,339 @@ public class AlprSqlRepository
 
         return dto;
     }
+
+    // ===================== Helpers (doc theo ten cot, chiu duoc khac kieu so) =====================
+    private static bool Has(IDataRecord rd, string name)
+    {
+        for (var i = 0; i < rd.FieldCount; i++)
+        {
+            if (string.Equals(rd.GetName(i), name, StringComparison.OrdinalIgnoreCase)) return true;
+        }
+        return false;
+    }
+
+    private static object? Raw(IDataRecord rd, string name)
+    {
+        if (!Has(rd, name)) return null;
+        var v = rd.GetValue(rd.GetOrdinal(name));
+        return v is DBNull ? null : v;
+    }
+
+    private static string? Str(IDataRecord rd, string name) => Raw(rd, name)?.ToString();
+    private static string StrReq(IDataRecord rd, string name) => Str(rd, name) ?? string.Empty;
+    private static int Int(IDataRecord rd, string name) => Raw(rd, name) is { } v ? Convert.ToInt32(v) : 0;
+    private static int? IntN(IDataRecord rd, string name) => Raw(rd, name) is { } v ? Convert.ToInt32(v) : null;
+    private static long Long(IDataRecord rd, string name) => Raw(rd, name) is { } v ? Convert.ToInt64(v) : 0;
+    private static byte Byte(IDataRecord rd, string name) => Raw(rd, name) is { } v ? Convert.ToByte(v) : (byte)0;
+    private static decimal Dec(IDataRecord rd, string name) => Raw(rd, name) is { } v ? Convert.ToDecimal(v) : 0m;
+    private static decimal? DecN(IDataRecord rd, string name) => Raw(rd, name) is { } v ? Convert.ToDecimal(v) : null;
+    private static bool Bool(IDataRecord rd, string name) => Raw(rd, name) is { } v && Convert.ToBoolean(v);
+    private static DateTime Dt(IDataRecord rd, string name) => Raw(rd, name) is { } v ? Convert.ToDateTime(v) : default;
+    private static DateTime? DtN(IDataRecord rd, string name) => Raw(rd, name) is { } v ? Convert.ToDateTime(v) : null;
+
+    // ===================== Dashboard =====================
+    public static readonly DateTime NgayMau = new(2026, 12, 7);
+
+    public async Task<DashboardPageViewModel> GetDashboardAsync(DateTime? ngay, int nguongQuaTaiGio = 120, int soGioQuaHan = 24)
+    {
+        var vm = new DashboardPageViewModel { NguongQuaTaiGio = nguongQuaTaiGio, SoGioQuaHan = soGioQuaHan };
+        var chosen = (ngay ?? DateTime.Today).Date;
+        await LoadHourlyAsync(vm, chosen, nguongQuaTaiGio);
+        if (ngay is null && vm.TongLuot == 0)
+        {
+            chosen = NgayMau;
+            vm.LaNgayMau = true;
+            await LoadHourlyAsync(vm, chosen, nguongQuaTaiGio);
+        }
+        else if (chosen == NgayMau)
+        {
+            vm.LaNgayMau = true;
+        }
+        vm.Ngay = chosen;
+
+        await using var conn = new SqlConnection(_connStr);
+        await using var cmd = new SqlCommand("sp_PhatHienXeRaVaoBatThuong", conn) { CommandType = CommandType.StoredProcedure };
+        cmd.Parameters.AddWithValue("@SoGioQuaHan", soGioQuaHan);
+        await conn.OpenAsync();
+        await using var rd = await cmd.ExecuteReaderAsync();
+        while (await rd.ReadAsync())
+        {
+            vm.Overstays.Add(new OverstayRow
+            {
+                MaNhatKy = Long(rd, "MaNhatKy"),
+                BienSoChinhThuc = StrReq(rd, "BienSoChinhThuc"),
+                ThoiDiemVao = Dt(rd, "ThoiDiemVao"),
+                SoGioDaLuuTru = Int(rd, "SoGioDaLuuTru"),
+                PhanLoaiPCCC = Str(rd, "PhanLoaiPCCC"),
+                TenKhuVuc = Str(rd, "TenKhuVuc"),
+                ChuXe = Str(rd, "ChuXe"),
+                DienThoaiLienHe = Str(rd, "DienThoaiLienHe"),
+                DuongDanAnhToanCanh = Str(rd, "DuongDanAnhToanCanh")
+            });
+        }
+        if (await rd.NextResultAsync())
+        {
+            while (await rd.ReadAsync())
+            {
+                vm.Abnormals.Add(new AbnormalEventRow
+                {
+                    MaNhatKy = Long(rd, "MaNhatKy"),
+                    ThoiGianQuaCong = Dt(rd, "ThoiGianQuaCong"),
+                    BienSoChinhThuc = StrReq(rd, "BienSoChinhThuc"),
+                    LoaiBatThuong = Str(rd, "LoaiBatThuong"),
+                    TenCong = Str(rd, "TenCong"),
+                    NhanVienTrucCa = Str(rd, "NhanVienTrucCa"),
+                    DuongDanAnhToanCanh = Str(rd, "DuongDanAnhToanCanh"),
+                    DuongDanAnhBienSo = Str(rd, "DuongDanAnhBienSo")
+                });
+            }
+        }
+        return vm;
+    }
+
+    private async Task LoadHourlyAsync(DashboardPageViewModel vm, DateTime ngay, int nguong)
+    {
+        vm.Hourly.Clear();
+        vm.Areas.Clear();
+        await using var conn = new SqlConnection(_connStr);
+        await using var cmd = new SqlCommand("sp_ThongKeKhungGioQuaTaiVaPCCC", conn) { CommandType = CommandType.StoredProcedure };
+        cmd.Parameters.Add("@NgayThongKe", SqlDbType.Date).Value = ngay;
+        cmd.Parameters.AddWithValue("@NguongQuaTaiGio", nguong);
+        await conn.OpenAsync();
+        await using var rd = await cmd.ExecuteReaderAsync();
+        while (await rd.ReadAsync())
+        {
+            vm.Hourly.Add(new HourlyStatRow
+            {
+                KhungGio = Int(rd, "KhungGio"),
+                TongLuotQuaCong = Int(rd, "TongLuotQuaCong"),
+                SoLuotVao = Int(rd, "SoLuotVao"),
+                SoLuotRa = Int(rd, "SoLuotRa"),
+                SoLuotXeDien = Int(rd, "SoLuotXeDien"),
+                SoLuotXeXang = Int(rd, "SoLuotXeXang"),
+                TyLeXeDienPhanTram = DecN(rd, "TyLeXeDienPhanTram"),
+                DoTreTrungBinhMs = IntN(rd, "DoTreTrungBinhMs"),
+                DanhGiaTaiCong = StrReq(rd, "DanhGiaTaiCong")
+            });
+        }
+        if (await rd.NextResultAsync())
+        {
+            while (await rd.ReadAsync())
+            {
+                vm.Areas.Add(new PcccAreaStatRow
+                {
+                    MaKhuVuc = StrReq(rd, "MaKhuVuc"),
+                    TenKhuVuc = StrReq(rd, "TenKhuVuc"),
+                    SucChuaQuyDoi = (short)Int(rd, "SucChuaQuyDoi"),
+                    SoChoDangChiem = (short)Int(rd, "SoChoDangChiem"),
+                    TyLeLapDayPhanTram = Dec(rd, "TyLeLapDayPhanTram"),
+                    SoXeDienDangDo = (short)Int(rd, "SoXeDienDangDo"),
+                    GioiHanXeDienPCCC = (short)Int(rd, "GioiHanXeDienPCCC"),
+                    TyLeChiemNguongPCCC = Dec(rd, "TyLeChiemNguongPCCC"),
+                    TrangThaiAnToanPCCC = StrReq(rd, "TrangThaiAnToanPCCC")
+                });
+            }
+        }
+    }
+
+    // ===================== Lookup =====================
+    public async Task<List<VehicleTypeOption>> GetVehicleTypesAsync()
+    {
+        var list = new List<VehicleTypeOption>();
+        await using var conn = new SqlConnection(_connStr);
+        await using var cmd = new SqlCommand("LoaiPhuongTien_DS", conn) { CommandType = CommandType.StoredProcedure };
+        await conn.OpenAsync();
+        await using var rd = await cmd.ExecuteReaderAsync();
+        while (await rd.ReadAsync())
+        {
+            list.Add(new VehicleTypeOption
+            {
+                MaLoaiPT = StrReq(rd, "MaLoaiPT"),
+                TenLoaiPT = StrReq(rd, "TenLoaiPT"),
+                SoDongBienMacDinh = Byte(rd, "SoDongBienMacDinh"),
+                HeSoChiemCho = Dec(rd, "HeSoChiemCho"),
+                MoTa = Str(rd, "MoTa")
+            });
+        }
+        return list;
+    }
+
+    public async Task<List<StaffOption>> GetStaffAsync()
+    {
+        var list = new List<StaffOption>();
+        await using var conn = new SqlConnection(_connStr);
+        await using var cmd = new SqlCommand("NhanVien_DS", conn) { CommandType = CommandType.StoredProcedure };
+        await conn.OpenAsync();
+        await using var rd = await cmd.ExecuteReaderAsync();
+        while (await rd.ReadAsync())
+        {
+            list.Add(new StaffOption
+            {
+                MaNV = StrReq(rd, "MaNV"),
+                HoTen = StrReq(rd, "HoTen"),
+                VaiTro = Str(rd, "VaiTro"),
+                TrangThaiLamViec = Bool(rd, "TrangThaiLamViec")
+            });
+        }
+        return list;
+    }
+
+    // ===================== PhuongTienDangKy CRUD =====================
+    private static PhuongTienDangKyModel ReadPt(IDataRecord rd) => new()
+    {
+        MaPT = Int(rd, "MaPT"),
+        BienSoDangKy = StrReq(rd, "BienSoDangKy"),
+        DinhDangBien = Byte(rd, "DinhDangBien"),
+        HoTenNguoiDangKy = StrReq(rd, "HoTenNguoiDangKy"),
+        MaSoDinhDanh = Str(rd, "MaSoDinhDanh"),
+        DienThoaiLienHe = Str(rd, "DienThoaiLienHe"),
+        MauSacDangKy = Str(rd, "MauSacDangKy"),
+        NhanHieuXe = Str(rd, "NhanHieuXe"),
+        LoaiNhienLieu = Byte(rd, "LoaiNhienLieu"),
+        NgayHieuLuc = Dt(rd, "NgayHieuLuc"),
+        NgayHetHan = DtN(rd, "NgayHetHan"),
+        TrangThaiDangKy = Byte(rd, "TrangThaiDangKy"),
+        MaLoaiPT = StrReq(rd, "MaLoaiPT"),
+        TenLoaiPT = Str(rd, "TenLoaiPT")
+    };
+
+    private static void AddPtParams(SqlCommand cmd, PhuongTienDangKyModel m)
+    {
+        static object N(string? s) => string.IsNullOrWhiteSpace(s) ? DBNull.Value : s.Trim();
+        cmd.Parameters.AddWithValue("@BienSoDangKy", m.BienSoDangKy.Trim().ToUpperInvariant());
+        cmd.Parameters.AddWithValue("@DinhDangBien", m.DinhDangBien);
+        cmd.Parameters.AddWithValue("@HoTenNguoiDangKy", m.HoTenNguoiDangKy.Trim());
+        cmd.Parameters.AddWithValue("@MaSoDinhDanh", N(m.MaSoDinhDanh));
+        cmd.Parameters.AddWithValue("@DienThoaiLienHe", N(m.DienThoaiLienHe));
+        cmd.Parameters.AddWithValue("@MauSacDangKy", N(m.MauSacDangKy));
+        cmd.Parameters.AddWithValue("@NhanHieuXe", N(m.NhanHieuXe));
+        cmd.Parameters.AddWithValue("@LoaiNhienLieu", m.LoaiNhienLieu);
+        cmd.Parameters.Add("@NgayHieuLuc", SqlDbType.Date).Value = m.NgayHieuLuc.Date;
+        cmd.Parameters.Add("@NgayHetHan", SqlDbType.Date).Value = m.NgayHetHan.HasValue ? m.NgayHetHan.Value.Date : DBNull.Value;
+        cmd.Parameters.AddWithValue("@TrangThaiDangKy", m.TrangThaiDangKy);
+        cmd.Parameters.AddWithValue("@MaLoaiPT", m.MaLoaiPT);
+    }
+
+    public async Task<List<PhuongTienDangKyModel>> GetPhuongTienDangKysAsync()
+    {
+        var list = new List<PhuongTienDangKyModel>();
+        await using var conn = new SqlConnection(_connStr);
+        await using var cmd = new SqlCommand("PhuongTienDangKy_DS", conn) { CommandType = CommandType.StoredProcedure };
+        await conn.OpenAsync();
+        await using var rd = await cmd.ExecuteReaderAsync();
+        while (await rd.ReadAsync()) list.Add(ReadPt(rd));
+        return list;
+    }
+
+    public async Task<PhuongTienDangKyModel?> GetPhuongTienDangKyAsync(int maPt)
+    {
+        await using var conn = new SqlConnection(_connStr);
+        await using var cmd = new SqlCommand("PhuongTienDangKy_CT", conn) { CommandType = CommandType.StoredProcedure };
+        cmd.Parameters.AddWithValue("@MaPT", maPt);
+        await conn.OpenAsync();
+        await using var rd = await cmd.ExecuteReaderAsync();
+        return await rd.ReadAsync() ? ReadPt(rd) : null;
+    }
+
+    public async Task CreatePhuongTienDangKyAsync(PhuongTienDangKyModel m)
+    {
+        await using var conn = new SqlConnection(_connStr);
+        await using var cmd = new SqlCommand("PhuongTienDangKy_Them", conn) { CommandType = CommandType.StoredProcedure };
+        AddPtParams(cmd, m);
+        await conn.OpenAsync();
+        await cmd.ExecuteNonQueryAsync();
+    }
+
+    public async Task UpdatePhuongTienDangKyAsync(PhuongTienDangKyModel m)
+    {
+        await using var conn = new SqlConnection(_connStr);
+        await using var cmd = new SqlCommand("PhuongTienDangKy_Sua", conn) { CommandType = CommandType.StoredProcedure };
+        cmd.Parameters.AddWithValue("@MaPT", m.MaPT);
+        AddPtParams(cmd, m);
+        await conn.OpenAsync();
+        await cmd.ExecuteNonQueryAsync();
+    }
+
+    public async Task DeletePhuongTienDangKyAsync(int maPt)
+    {
+        await using var conn = new SqlConnection(_connStr);
+        await using var cmd = new SqlCommand("PhuongTienDangKy_Xoa", conn) { CommandType = CommandType.StoredProcedure };
+        cmd.Parameters.AddWithValue("@MaPT", maPt);
+        await conn.OpenAsync();
+        await cmd.ExecuteNonQueryAsync();
+    }
+
+    // ===================== DanhSachDen CRUD =====================
+    private static DanhSachDenModel ReadDen(IDataRecord rd) => new()
+    {
+        MaDSDen = Int(rd, "MaDSDen"),
+        BienSoCanhBao = StrReq(rd, "BienSoCanhBao"),
+        MucDoCanhBao = Byte(rd, "MucDoCanhBao"),
+        LyDoDuaVao = StrReq(rd, "LyDoDuaVao"),
+        DangKichHoat = Bool(rd, "DangKichHoat"),
+        MaNVTao = StrReq(rd, "MaNVTao"),
+        TenNVTao = Str(rd, "HoTen") ?? Str(rd, "TenNVTao"),
+        NgayTao = DtN(rd, "NgayTao") ?? DtN(rd, "ThoiGianTao")
+    };
+
+    private static void AddDenParams(SqlCommand cmd, DanhSachDenModel m)
+    {
+        cmd.Parameters.AddWithValue("@BienSoCanhBao", m.BienSoCanhBao.Trim().ToUpperInvariant());
+        cmd.Parameters.AddWithValue("@MucDoCanhBao", m.MucDoCanhBao);
+        cmd.Parameters.AddWithValue("@LyDoDuaVao", m.LyDoDuaVao.Trim());
+        cmd.Parameters.AddWithValue("@DangKichHoat", m.DangKichHoat);
+        cmd.Parameters.AddWithValue("@MaNVTao", m.MaNVTao);
+    }
+
+    public async Task<List<DanhSachDenModel>> GetDanhSachDensAsync()
+    {
+        var list = new List<DanhSachDenModel>();
+        await using var conn = new SqlConnection(_connStr);
+        await using var cmd = new SqlCommand("DanhSachDen_DS", conn) { CommandType = CommandType.StoredProcedure };
+        await conn.OpenAsync();
+        await using var rd = await cmd.ExecuteReaderAsync();
+        while (await rd.ReadAsync()) list.Add(ReadDen(rd));
+        return list;
+    }
+
+    public async Task<DanhSachDenModel?> GetDanhSachDenAsync(int maDsDen)
+    {
+        await using var conn = new SqlConnection(_connStr);
+        await using var cmd = new SqlCommand("DanhSachDen_CT", conn) { CommandType = CommandType.StoredProcedure };
+        cmd.Parameters.AddWithValue("@MaDSDen", maDsDen);
+        await conn.OpenAsync();
+        await using var rd = await cmd.ExecuteReaderAsync();
+        return await rd.ReadAsync() ? ReadDen(rd) : null;
+    }
+
+    public async Task CreateDanhSachDenAsync(DanhSachDenModel m)
+    {
+        await using var conn = new SqlConnection(_connStr);
+        await using var cmd = new SqlCommand("DanhSachDen_Them", conn) { CommandType = CommandType.StoredProcedure };
+        AddDenParams(cmd, m);
+        await conn.OpenAsync();
+        await cmd.ExecuteNonQueryAsync();
+    }
+
+    public async Task UpdateDanhSachDenAsync(DanhSachDenModel m)
+    {
+        await using var conn = new SqlConnection(_connStr);
+        await using var cmd = new SqlCommand("DanhSachDen_Sua", conn) { CommandType = CommandType.StoredProcedure };
+        cmd.Parameters.AddWithValue("@MaDSDen", m.MaDSDen);
+        AddDenParams(cmd, m);
+        await conn.OpenAsync();
+        await cmd.ExecuteNonQueryAsync();
+    }
+
+    public async Task DeleteDanhSachDenAsync(int maDsDen)
+    {
+        await using var conn = new SqlConnection(_connStr);
+        await using var cmd = new SqlCommand("DanhSachDen_Xoa", conn) { CommandType = CommandType.StoredProcedure };
+        cmd.Parameters.AddWithValue("@MaDSDen", maDsDen);
+        await conn.OpenAsync();
+        await cmd.ExecuteNonQueryAsync();
+    }
+
+    // ===================== OCR stats (cho OcrBenchmark) =====================
+    public async Task<List<OcrConditionStatRow>> GetOcrStatsAsync() => (await GetThongKeAsync()).OcrStats;
 }

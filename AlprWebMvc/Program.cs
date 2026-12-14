@@ -9,7 +9,7 @@ builder.Services.AddHttpClient<AlprAiClient>(client =>
 {
     var baseUrl = builder.Configuration["AlprAiService:BaseUrl"] ?? "http://127.0.0.1:8000";
     client.BaseAddress = new Uri(baseUrl);
-    client.Timeout = TimeSpan.FromSeconds(30);
+    client.Timeout = TimeSpan.FromSeconds(120); // benchmark 15 anh can >= 60s;
 });
 
 var app = builder.Build();

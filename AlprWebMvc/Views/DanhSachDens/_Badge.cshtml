@@ -1,0 +1,8 @@
+﻿@model byte
+@switch (Model)
+{
+    case 1: <span class="badge bg-info text-dark">1 - Nhắc nhở</span> break;
+    case 2: <span class="badge bg-warning text-dark">2 - Chặn cổng</span> break;
+    case 3: <span class="badge bg-danger">3 - Khẩn cấp an ninh</span> break;
+    default: <span class="badge bg-secondary">@Model</span> break;
+}

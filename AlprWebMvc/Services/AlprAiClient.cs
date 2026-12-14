@@ -58,4 +58,19 @@ public class AlprAiClient
         return JsonSerializer.Deserialize<AiRecognizeResponse>(json)
                ?? throw new InvalidOperationException("Khong doc duoc phan hoi JSON tu Python AI Service.");
     }
+
+    public async Task<AiBenchmarkResponse> RunBenchmarkAsync(bool enablePreprocess, bool enableFsm, CancellationToken ct = default)
+    {
+        var url = $"/api/v1/benchmark?enable_preprocess={(enablePreprocess ? "true" : "false")}&enable_fsm={(enableFsm ? "true" : "false")}";
+        using var req = new HttpRequestMessage(HttpMethod.Post, url);
+        using var resp = await _http.SendAsync(req, ct);
+        var json = await resp.Content.ReadAsStringAsync(ct);
+        if (!resp.IsSuccessStatusCode)
+        {
+            throw new InvalidOperationException($"Python AI Service HTTP {(int)resp.StatusCode}: {json}");
+        }
+
+        return JsonSerializer.Deserialize<AiBenchmarkResponse>(json)
+               ?? throw new InvalidOperationException("Khong doc duoc phan hoi benchmark tu Python AI Service.");
+    }
 }

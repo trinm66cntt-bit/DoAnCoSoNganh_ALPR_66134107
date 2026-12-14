@@ -1,0 +1,124 @@
+﻿@using System.Text.Json
+@model DashboardPageViewModel
+@{
+    ViewData["Title"] = "Dashboard & PCCC";
+    var hours = Enumerable.Range(0, 24).Select(h => Model.Hourly.FirstOrDefault(x => x.KhungGio == h)?.TongLuotQuaCong ?? 0).ToArray();
+    var labels = Enumerable.Range(0, 24).Select(h => $"{h:00}h").ToArray();
+    var warnCount = Model.Overstays.Count + Model.Abnormals.Count;
+}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <h5 class="fw-bold mb-0">Dashboard vận hành &amp; An toàn PCCC — @Model.Ngay.ToString("dd/MM/yyyy")
+        @if (Model.LaNgayMau) { <span class="badge bg-info text-dark">Ngày mẫu</span> }</h5>
+    <form method="get" asp-action="Index" class="d-flex flex-wrap gap-2 align-items-center">
+        <input type="date" name="ngay" class="form-control form-control-sm w-auto" value="@Model.Ngay.ToString("yyyy-MM-dd")" />
+        <input type="number" name="nguongQuaTaiGio" min="1" class="form-control form-control-sm" style="width:90px" value="@Model.NguongQuaTaiGio" title="Ngưỡng quá tải/giờ" />
+        <button class="btn btn-sm btn-primary" type="submit">Xem</button>
+        <a class="btn btn-sm btn-outline-secondary" asp-action="Index" asp-route-ngay="2026-12-07" asp-route-nguongQuaTaiGio="@Model.NguongQuaTaiGio">Ngày mẫu 07/12/2026</a>
+        <a class="btn btn-sm btn-outline-secondary" asp-action="Index" asp-route-ngay="@DateTime.Today.ToString("yyyy-MM-dd")" asp-route-nguongQuaTaiGio="@Model.NguongQuaTaiGio">Hôm nay</a>
+    </form>
+</div>
+@if (!string.IsNullOrEmpty(Model.ErrorMessage)) { <div class="alert alert-danger">@Model.ErrorMessage</div> }
+
+<div class="row g-3 mb-3">
+    <div class="col-md-3"><div class="card shadow-sm border-start border-4 border-primary h-100"><div class="card-body">
+        <div class="text-muted small">Tổng lượt qua cổng trong ngày</div><div class="fs-2 fw-bold">@Model.TongLuot</div></div></div></div>
+    <div class="col-md-3"><div class="card shadow-sm border-start border-4 border-warning h-100"><div class="card-body">
+        <div class="text-muted small">Lấp đầy bãi xe</div><div class="fs-2 fw-bold">@Model.LapDayPhanTram.ToString("0.#")%</div>
+        <div class="small text-muted">@Model.TongChiem / @Model.TongCho chỗ quy đổi</div></div></div></div>
+    <div class="col-md-3"><div class="card shadow-sm border-start border-4 border-success h-100"><div class="card-body">
+        <div class="text-muted small">Xe điện EV / Trần PCCC</div><div class="fs-2 fw-bold">@Model.TongEvDangDo / @Model.TongTranPccc</div></div></div></div>
+    <div class="col-md-3"><div class="card shadow-sm border-start border-4 border-danger h-100"><div class="card-body">
+        <div class="text-muted small">Cảnh báo &amp; Xe quá hạn &gt;@(Model.SoGioQuaHan)h</div><div class="fs-2 fw-bold">@warnCount</div>
+        <div class="small text-muted">@Model.Overstays.Count quá hạn · @Model.Abnormals.Count bất thường</div></div></div></div>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-lg-8"><div class="card shadow-sm h-100"><div class="card-header bg-white fw-semibold">Mật độ qua cổng 24 giờ (ngưỡng quá tải: @Model.NguongQuaTaiGio lượt/giờ)</div>
+        <div class="card-body"><canvas id="hourChart" height="110"></canvas></div></div></div>
+    <div class="col-lg-4"><div class="card shadow-sm h-100"><div class="card-header bg-white fw-semibold">Xe điện (EV) vs Xe xăng (ICE)</div>
+        <div class="card-body"><canvas id="fuelChart" height="200"></canvas></div></div></div>
+</div>
+
+<div class="card shadow-sm mb-3"><div class="card-header bg-white fw-semibold">Mức lấp đầy &amp; trần PCCC theo khu vực</div>
+<div class="card-body">
+@foreach (var a in Model.Areas)
+{
+    var pct = (double)a.TyLeLapDayPhanTram;
+    var cls = pct >= 95 ? "bg-danger" : pct >= 80 ? "bg-warning" : "bg-success";
+    <div class="mb-3">
+        <div class="d-flex justify-content-between small">
+            <span class="fw-semibold">@a.TenKhuVuc (@a.MaKhuVuc) — @a.SoChoDangChiem/@a.SucChuaQuyDoi chỗ</span>
+            <span>EV @a.SoXeDienDangDo/@a.GioiHanXeDienPCCC · @a.TrangThaiAnToanPCCC</span>
+        </div>
+        <div class="progress" role="progressbar" aria-valuenow="@pct.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)" aria-valuemin="0" aria-valuemax="100">
+            <div class="progress-bar @cls" style="width:@(Math.Min(100, pct).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%">@pct.ToString("0.#")%</div>
+        </div>
+    </div>
+}
+@if (Model.Areas.Count == 0) { <div class="text-muted">Không có dữ liệu khu vực.</div> }
+</div></div>
+
+<div class="card shadow-sm">
+    <div class="card-header bg-white">
+        <ul class="nav nav-tabs card-header-tabs" role="tablist">
+            <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabOverstay" type="button">Xe quá hạn &gt;@(Model.SoGioQuaHan)h <span class="badge bg-danger">@Model.Overstays.Count</span></button></li>
+            <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabAbnormal" type="button">Bất thường / Danh sách đen / Anti-Passback <span class="badge bg-danger">@Model.Abnormals.Count</span></button></li>
+        </ul>
+    </div>
+    <div class="tab-content">
+        <div class="tab-pane fade show active" id="tabOverstay"><div class="table-responsive">
+            <table class="table table-sm table-striped mb-0 align-middle">
+                <thead class="table-light"><tr><th>#</th><th>Biển số</th><th>Giờ vào</th><th>Đã lưu trú</th><th>PCCC</th><th>Khu vực</th><th>Chủ xe</th><th>Liên hệ</th><th>Ảnh</th></tr></thead>
+                <tbody>
+                @foreach (var o in Model.Overstays)
+                {
+                    <tr><td>@o.MaNhatKy</td><td class="fw-semibold">@o.BienSoChinhThuc</td><td>@o.ThoiDiemVao.ToString("dd/MM/yyyy HH:mm")</td>
+                        <td><span class="badge bg-danger">@o.SoGioDaLuuTru giờ</span></td><td>@o.PhanLoaiPCCC</td><td>@o.TenKhuVuc</td><td>@o.ChuXe</td><td>@o.DienThoaiLienHe</td>
+                        <td>@if (!string.IsNullOrEmpty(o.DuongDanAnhToanCanh)) { <a href="@o.DuongDanAnhToanCanh" target="_blank">Xem</a> }</td></tr>
+                }
+                @if (Model.Overstays.Count == 0) { <tr><td colspan="9" class="text-center text-muted py-3">Không có xe quá hạn.</td></tr> }
+                </tbody>
+            </table></div></div>
+        <div class="tab-pane fade" id="tabAbnormal"><div class="table-responsive">
+            <table class="table table-sm table-striped mb-0 align-middle">
+                <thead class="table-light"><tr><th>#</th><th>Thời gian</th><th>Biển số</th><th>Loại bất thường</th><th>Cổng</th><th>Nhân viên</th><th>Ảnh</th></tr></thead>
+                <tbody>
+                @foreach (var e in Model.Abnormals)
+                {
+                    <tr><td>@e.MaNhatKy</td><td>@e.ThoiGianQuaCong.ToString("dd/MM/yyyy HH:mm:ss")</td><td class="fw-semibold">@e.BienSoChinhThuc</td>
+                        <td><span class="badge bg-warning text-dark">@e.LoaiBatThuong</span></td><td>@e.TenCong</td><td>@e.NhanVienTrucCa</td>
+                        <td>@if (!string.IsNullOrEmpty(e.DuongDanAnhToanCanh)) { <a href="@e.DuongDanAnhToanCanh" target="_blank">Toàn cảnh</a> }
+                            @if (!string.IsNullOrEmpty(e.DuongDanAnhBienSo)) { <a href="@e.DuongDanAnhBienSo" target="_blank">Biển số</a> }</td></tr>
+                }
+                @if (Model.Abnormals.Count == 0) { <tr><td colspan="7" class="text-center text-muted py-3">Không có sự kiện bất thường.</td></tr> }
+                </tbody>
+            </table></div></div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+    <script>
+        const labels = @Html.Raw(JsonSerializer.Serialize(labels));
+        const data = @Html.Raw(JsonSerializer.Serialize(hours));
+        const nguong = @Model.NguongQuaTaiGio;
+        new Chart(document.getElementById('hourChart'), {
+            data: {
+                labels: labels,
+                datasets: [
+                    { type: 'bar', label: 'Lượt qua cổng', data: data,
+                      backgroundColor: data.map(v => v > nguong ? '#dc3545' : '#495057') },
+                    { type: 'line', label: 'Ngưỡng quá tải (' + nguong + ')', data: labels.map(() => nguong),
+                      borderColor: '#dc3545', borderDash: [6, 4], pointRadius: 0, fill: false }
+                ]
+            },
+            options: { responsive: true, scales: { y: { beginAtZero: true } } }
+        });
+        new Chart(document.getElementById('fuelChart'), {
+            type: 'doughnut',
+            data: { labels: ['Xe điện (EV)', 'Xe xăng (ICE)'],
+                    datasets: [{ data: [@Model.TongXeDien, @Model.TongXeXang], backgroundColor: ['#198754', '#6c757d'] }] },
+            options: { responsive: true }
+        });
+    </script>
+}
