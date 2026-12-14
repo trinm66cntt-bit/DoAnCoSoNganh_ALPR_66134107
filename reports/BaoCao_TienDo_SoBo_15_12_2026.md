@@ -3,56 +3,58 @@
 - **Đề tài:** Hệ thống Nhận diện Biển số xe Ra/Vào Cổng (ALPR)
 - **Sinh viên thực hiện:** Nguyễn Minh Trí — **MSSV:** 66134107 — **Lớp:** 66.CNTT-3
 - **Giảng viên hướng dẫn:** ThS. Trần Viết Thi
+- **Kho mã nguồn GitHub công khai:** https://github.com/trinm66cntt-bit/DoAnCoSoNganh_ALPR_66134107
 - **Buổi trình bày sơ bộ:** 11:00 Thứ Ba, 15/12/2026 (Phòng NDN 709) — **Hạn cuối:** 27/12/2026
 
 ---
 
 ## 1. Phần đã chạy được và kiến trúc nền tảng đã áp dụng (CLO1, CLO2, CLO3)
 
-Hệ thống được triển khai bám sát bộ tài liệu thiết kế đã chuẩn bị từ kiến thức các học phần cơ sở ngành (INS330/INS339 CSDL, INS360 PTTKHT, SOT331 OOP, SOT320/INS326 Giải thuật & CTDL, SOT347/SOT355 Web MVC):
-
 1. **Cơ sở dữ liệu MS SQL Server (`DB_NhanDienBienSo.sql`) — Đã nạp chạy thật:**
    - **8 bảng đạt chuẩn 3NF:** `LoaiPhuongTien`, `KhuVucBaiXe`, `CongKiemSoat`, `NhanVien`, `PhuongTienDangKy`, `DanhSachDen`, `NhatKyVaoRa`, `LichSuSuaBienSo`.
-   - **Tối ưu truy vấn & toàn vẹn dữ liệu:** 4 chỉ mục Composite/Filtered B-Tree (`O(log D)`), 3 Triggers liên bảng (`trg_KiemTraSucChuaVaCapNhatBaiXe`, `trg_DongBoSuaBienSoThuCong`, `trg_ChanDangKyXeThuocDanhSachDen`), phân quyền `Role_QuanTriVien` / `Role_NhanVienTrucCong` (`DENY DELETE/UPDATE` trên bảng nhật ký & Audit Log) và **47 Stored Procedures / Functions** (gồm bộ CRUD chuẩn SOT355, `sp_GhiNhanVaDoiSanhVaoRa`, `sp_SuaBienSoThuCong`, `sp_TraCuuNhatKyDaNang`, `fn_TinhKhoangCachLevenshtein`...).
-   - Không lưu nhị phân ảnh (BLOB) trong CSDL; chỉ lưu đường dẫn tương đối tới ảnh JPEG nén.
+   - **Tối ưu & toàn vẹn dữ liệu:** 4 chỉ mục Composite/Filtered B-Tree (`O(log D)`), 3 Triggers liên bảng (`trg_KiemTraSucChuaVaCapNhatBaiXe`, `trg_DongBoSuaBienSoThuCong`, `trg_ChanDangKyXeThuocDanhSachDen`), phân quyền `Role_QuanTriVien` / `Role_NhanVienTrucCong` (`DENY DELETE/UPDATE` chống sửa/xóa lịch sử & Audit Log) và **47 Stored Procedures / Functions** (gồm hàm T-SQL `dbo.fn_TinhKhoangCachLevenshtein`). Không lưu ảnh BLOB trong CSDL.
 
-2. **Dịch vụ nhận diện Python 3.11 (`alpr_ai_service/`, FastAPI + ONNX CPU) — Đã chạy thật trên `http://127.0.0.1:8000`:**
-   - Tách kiến trúc hướng đối tượng OOP (SOT331) với **6 lớp trừu tượng ABC** (`IVideoFrameBuffer`, `ISessionFilter`, `IPlateDetector`, `IPlatePreprocessor`, `IPlateOcrEngine`, `IPlatePostProcessor`) và lớp điều phối `AlprGatePipeline`.
-   - Tự cài đặt các giải thuật nền tảng: `FrameRingBuffer` dung lượng 1 (`O(1)`), `PlateSessionCooldownFilter` chống lưu trùng video bằng bảng băm + Levenshtein `<= 1`, `compute_iou` + Tham lam `greedy_nms`, `Gamma LUT` 256 ô, `CLAHE + Integral Image Adaptive Threshold`, `Deskew` chiếu ngang, máy trạng thái vị trí **FSM luật biển số VN** (hỗ trợ song song **TT58/2020** và **TT24/2023**) và **Quy hoạch động Levenshtein** nén bộ nhớ `O(L)`.
+2. **Dịch vụ nhận diện Python 3.11 (`alpr_ai_service/`, FastAPI + ONNX CPU tại `http://127.0.0.1:8000`):**
+   - Kiến trúc hướng đối tượng OOP (SOT331) với **6 lớp trừu tượng ABC** (`IVideoFrameBuffer`, `ISessionFilter`, `IPlateDetector`, `IPlatePreprocessor`, `IPlateOcrEngine`, `IPlatePostProcessor`) và lớp điều phối `AlprGatePipeline`.
+   - Giải thuật cơ sở ngành tự cài (SOT320/INS326): `FrameRingBuffer` dung lượng 1 (`O(1)`), `PlateSessionCooldownFilter`, `compute_iou` + Tham lam `greedy_nms`, `Gamma LUT` 256 ô, `CLAHE + Integral Image Adaptive Threshold`, `Deskew` chiếu ngang, máy trạng thái vị trí **FSM luật biển VN (TT58/2020 & TT24/2023)** và **Quy hoạch động Levenshtein** nén bộ nhớ `O(L)`.
 
-3. **Ứng dụng Web ASP.NET Core MVC (`AlprWebMvc/`, .NET 10) — Đã chạy thật & tích hợp End-to-End trên `http://127.0.0.1:5000`:**
-   - Kết nối trực tiếp `DB_NhanDienBienSo` qua các Stored Procedures đã thiết kế và gọi HTTP REST sang Python AI Service.
-   - Đã chạy thông suốt 4 tuyến chức năng cốt lõi:
-     - `/GateMonitor`: Upload ảnh tại cổng -> gọi AI -> lưu và đối sánh Vào/Ra 3 lớp qua `sp_GhiNhanVaDoiSanhVaoRa` -> sửa biển số thủ công nhanh qua `sp_SuaBienSoThuCong` (kèm gợi ý Levenshtein).
-     - `/NhatKyVaoRas`: Tra cứu đa năng lịch sử phương tiện qua `sp_TraCuuNhatKyDaNang`.
-     - `/NhatKyVaoRas/AuditLog`: Theo dõi lịch sử hậu kiểm sửa biển số bất biến (`LichSuSuaBienSo_DS`).
-     - `/ThongKe`: Thống kê độ chính xác trước/sau hậu xử lý FSM (`sp_ThongKeSaiSoOCRTheoDieuKienAnh`) và giám sát sức chứa / trần an toàn PCCC xe điện (`sp_ThongKeKhungGioQuaTaiVaPCCC`).
+3. **Ứng dụng Web ASP.NET Core MVC (`AlprWebMvc/`, .NET 10 + EF Core 10 tại `http://127.0.0.1:5000`) — Đã kiểm thử E2E thông suốt toàn bộ phân hệ:**
+   - **Tầng dữ liệu chuẩn SOT355 (`AppDbContext` + `AlprSqlRepository`):** Đã chuẩn hóa sang **EF Core 10 (`FromSqlRaw` / `ExecuteSqlRawAsync`)** cho toàn bộ 6 danh mục CRUD, xác thực nhân viên và bảng Audit Log (đã kiểm chứng thực thi thật đủ 6 `*_DS`, 6 `*_CT` và vòng `Create -> Delete` có tham số `NULL`); giữ `SqlDataReader` cho các SP thống kê đa tập kết quả và luồng trực cổng.
+   - **Xác thực Cookie + SHA-256 & Phân quyền RBAC (`AccountController`, `_NavbarRolePartial`):** Phân tách quyền rạch ròi giữa `Admin`, `Guard` (Bảo vệ chỉ truy cập Trực cổng & Tra cứu nhật ký, bị chặn khỏi Dashboard/Quản trị/Audit Log/Xuất CSV) và `SecuritySupervisor` (An ninh & PCCC).
+   - **Màn hình 1 (`/GateMonitor`):** Upload ảnh -> gọi Python AI -> lưu đối sánh Vào/Ra 3 lớp qua `sp_GhiNhanVaDoiSanhVaoRa` -> sửa tay siêu tốc bằng phím tắt `Alt+1..3` + `Enter` (đo thời gian thao tác thực bằng `performance.now()`) gọi `sp_SuaBienSoThuCong` ghi vết Audit Log.
+   - **Màn hình 2 (`/NhatKyVaoRas` & `/NhatKyVaoRas/AuditLog`):** Tra cứu đa năng (`sp_TraCuuNhatKyDaNang`), bật **Tìm mờ Levenshtein (`d <= 2`)** gọi trực tiếp `dbo.fn_TinhKhoangCachLevenshtein`, mở Modal Chi tiết xem song song ảnh Vào/Ra + vết hậu kiểm (`DetailsJson`) và **Xuất báo cáo CSV UTF-8 BOM** theo phân quyền.
+   - **Màn hình 3 (`/Dashboard`):** 4 thẻ KPI, biểu đồ Chart.js mật độ 24 khung giờ so với ngưỡng quá tải, tỷ lệ Xe điện/Xe xăng, thanh tiến trình ngưỡng PCCC khu vực (`sp_ThongKeKhungGioQuaTaiVaPCCC`) và bảng 2 tab Xe quá hạn >24h / Bất thường (`sp_PhatHienXeRaVaoBatThuong`).
+   - **Màn hình 4 (`/OcrBenchmark`):** Chạy trực tiếp kiểm thử 15 ảnh mẫu qua Python `/api/v1/benchmark` (có tùy chọn Ablation bật/tắt Tiền xử lý & FSM, mặc định che ký tự giữa theo CLO4), kết hợp bảng sai số SQL (`sp_ThongKeSaiSoOCRTheoDieuKienAnh`) và phân tích cặp ký tự nhầm.
+   - **Đủ 6/6 danh mục CRUD chuẩn SP SOT355:** `PhuongTienDangKys`, `DanhSachDens`, `LoaiPhuongTiens`, `KhuVucBaiXes`, `CongKiemSoats`, `NhanViens` (`_DS/_CT/_Them/_Sua/_Xoa`), bắt trực tiếp lỗi Trigger/FK/CHECK từ SQL Server.
 
 ---
 
-## 2. Mô hình / Thư viện nhận diện đã chọn, lý do chọn & kết quả đo thử sơ bộ (CLO2, CLO3, CLO4)
+## 2. Mô hình nhận diện đã chọn, đối chứng & kết quả thực nghiệm Ablation (CLO3, CLO4)
 
-### 2.1. Lựa chọn mô hình & lý do kỹ thuật – kinh tế (chạy thuần CPU, không cần GPU)
-- **Định vị biển số (Detection):** `yolo-v9-t-384-license-plate-end2end` (ONNX Runtime CPU, dung lượng ~7.4 MB qua `open-image-models`). Lý do: kích thước nhỏ gọn, chạy ổn định trên CPU Windows/Mini PC tại bốt gác mà không cần đầu tư GPU rời đắt tiền, bắt tốt cả biển vuông 2 dòng (xe máy) lẫn biển dài 1 dòng (ô tô).
-- **Nhận diện ký tự (OCR):** Chọn **`cct-xs-v2-global-model`** (`fast-alpr`, ONNX CPU, ~3.2 MB) sau khi đo đối chứng trực tiếp với **`RapidOCR` (`rapidocr-onnxruntime`)** trên cùng 15 ảnh biển số VN công khai trên máy cá nhân:
+- **Định vị biển số:** `yolo-v9-t-384-license-plate-end2end` (ONNX CPU, ~7.4 MB).
+- **Nhận diện ký tự OCR:** Chọn **`cct-xs-v2-global-model`** (`fast-alpr`, ONNX CPU, ~3.2 MB) chạy thuần CPU (không cần GPU rời đắt tiền) sau khi đo đối chứng trực tiếp với **`RapidOCR`** trên cùng 15 ảnh biển số VN công khai:
 
-| Tiêu chí đo đối chứng trên cùng 15 ảnh mẫu (CPU Windows) | `fast-alpr` (`cct-xs-v2` ONNX) — **Đã chọn** | `RapidOCR` (ONNX) — Đối chứng |
+| Tiêu chí đo trên cùng 15 ảnh VN công khai (CPU Windows) | `fast-alpr` (`cct-xs-v2` ONNX) — **Đã chọn** | `RapidOCR` (ONNX) — Đối chứng |
 | :--- | :--- | :--- |
-| Thời gian xử lý (ms/ảnh) | **36.3 ms TB** (dao động 19–50 ms sau warm-up; 38–81 ms chạy lạnh) | **195 – 858 ms/ảnh** (chậm hơn ~8–10 lần) |
-| Đọc đủ biển 2 dòng & 1 dòng | Đọc đủ ký tự trên cả 15/15 ảnh | Rớt dòng trên ở 2 ảnh (`vn_06`, `vn_15`), dư ký tự lặp ở 3 ảnh |
-| Phù hợp mục tiêu cổng thực tế (`< 60 ms`) | **Đạt** | Không đạt khi lưu lượng giờ cao điểm |
+| Độ trễ xử lý (ms/ảnh) | **29.6 – 42.9 ms TB** | **195 – 858 ms/ảnh** (chậm hơn ~8–10 lần) |
+| Đọc đủ biển 1 dòng & 2 dòng | Đọc đúng **15/15 (100%)** | Rớt dòng trên ở 2 ảnh (`vn_06`, `vn_15`), lặp ký tự ở 3 ảnh |
+| Đáp ứng mục tiêu cổng (`< 60 ms`) | **Đạt** | Không đạt vào giờ cao điểm |
 
-- **Lớp hậu xử lý tự cài đặt (FSM TT58/TT24 + Levenshtein DP):** Bổ sung tri thức cấu trúc biển số Việt Nam (mã tỉnh `11..99`, cấm 5 chữ `I, J, O, Q, W` ở ô sê-ri, cơ chế ứng viên kép `Dual-Candidate` tại ô thứ 4 giao thoa TT58/TT24) để khắc phục lỗi nhầm chữ–số cục bộ của OCR thô.
+- **Kiểm thử đơn vị giải thuật (`test_fsm_and_algorithms.py`):** PASS **9/9** ca sửa lỗi OCR tổng hợp cùng IoU/NMS, Levenshtein DP, RingBuffer và CooldownFilter.
+- **Kết quả đối chiếu Ground Truth (15 ảnh gốc đã kiểm duyệt bằng mắt trên ảnh phóng to) & Stress Test Ablation (60 lượt đo = 4 điều kiện × 4 cấu hình):**
 
-### 2.2. Kết quả kiểm thử & đo đạc sơ bộ (trung thực phạm vi đã đo)
-- **Kiểm thử đơn vị giải thuật (`alpr_ai_service/tests/test_fsm_and_algorithms.py`):** Đạt **9/9** ca kiểm thử tổng hợp sửa lỗi OCR (`O/0`, `B/8`, `S/5`, `Z/7`, giao thoa TT58/TT24) cùng IoU/Greedy NMS, Levenshtein DP, `FrameRingBuffer` và `PlateSessionCooldownFilter`.
-- **Đo thử sơ bộ trên 15 ảnh biển số xe VN công khai (`scripts/run_benchmark.py`):**
-  - Tỷ lệ định vị khung biển số: **15/15 ảnh (100%)**.
-  - Tỷ lệ chuẩn hóa đúng khuôn dạng biển số VN sau FSM: **15/15 ảnh**.
-  - Độ trễ xử lý trung bình trên CPU (sau warm-up): **36.3 ms/ảnh**.
-  - *Lưu ý trung thực về phạm vi đo:* Tập 15 ảnh mới dùng để xác minh pipeline chạy ổn định, tốc độ CPU và chuẩn hóa định dạng — **chưa phải** kết quả đo độ chính xác đối chiếu nhãn chuẩn (Ground Truth) trên tập lớn.
-- **Phản biện lỗi phát hiện sớm (CLO3/CLO4):** Trên mẫu `vn_10_10.jpg`, `cct-xs-v2` đọc nhầm 1 ký tự sê-ri (`V -> Y`, độ tin cậy hạ xuống `96.15%` so với mức `99.9%` của các mẫu rõ nét). Vì cả `V` và `Y` đều thuộc tập chữ cái hợp lệ ở ô sê-ri nên FSM cú pháp không thể tự sửa. Thực tế này khẳng định vai trò bắt buộc của quy trình **Human-in-the-Loop** (gợi ý khoảng cách Levenshtein + bảo vệ sửa tay trong 1–3 giây có lưu vết bất biến vào `LichSuSuaBienSo`).
-- **Quyền riêng tư (CLO4):** Toàn bộ ảnh minh họa lưu trong `reports/masked_screenshots/` (`masked_01.jpg`..`masked_04.jpg`) và bảng kết quả công khai `reports/benchmark_preliminary.md` đều đã được **làm mờ và che kín biển số xe thật**; tập ảnh gốc và file CSV thô được loại trừ khỏi Git bằng `.gitignore`.
+| Điều kiện ảnh kiểm thử (15 mẫu/nhóm) | `Raw OCR` (Alnum / VN Format / CER) | `+FSM Only` (Alnum / VN Format / CER) | `Full Pre+FSM` (Alnum / VN Format / CER) | Độ trễ TB Full (ms) |
+| :--- | :---: | :---: | :---: | :---: |
+| **15 ảnh công khai gốc (Ban ngày/Đủ sáng)** | 15/15 (100%) / 0% / 0.00% | **15/15 (100%) / 100% / 0.00%** | **15/15 (100%) / 100% / 0.00%** | **29.60 ms** |
+| **Mô phỏng Đêm tối / Thiếu sáng (gamma 2.3)** | 9/15 (60.0%) / 0% / 25.60% | 9/15 (60.0%) / 60.0% / 25.60% | 9/15 (60.0%) / 60.0% / 25.60% | 52.00 ms |
+| **Mô phỏng Lóa đèn pha / Chói cục bộ** | 12/15 (80.0%) / 0% / 12.00% | 12/15 (80.0%) / 80.0% / 12.00% | 12/15 (80.0%) / 80.0% / 12.00% | 35.67 ms |
+| **Mô phỏng Mờ nhòe + Nghiêng góc 8.5°** | 10/15 (66.7%) / 0% / 19.20% | **10/15 (66.7%) / 66.7% / 19.20%** | 9/15 (60.0%) / 60.0% / 20.00% | 49.47 ms |
+
+- **Phản biện kỹ thuật rút ra từ số liệu thật (CLO4):**
+  1. **FSM rất hiệu quả về chuẩn hóa khuôn dạng VN:** Nâng tỷ lệ khớp đúng định dạng biển số VN (`XX-Y1 XXX.XX`, `XXA-XXX.XX`, biển 4 số) từ **0% lên 100%** trên nhóm ảnh gốc và bảo toàn định dạng trên toàn bộ mẫu đọc đúng trong 3 nhóm khắc nghiệt.
+  2. **Tiền xử lý cứng không nên áp mù lên mọi khung hình:** Trên nhóm Mờ nhòe + Nghiêng 8.5°, bật tiền xử lý cổ điển cố định làm giảm nhẹ độ chính xác từ `66.7%` xuống `60.0%` (CER tăng từ `19.2%` lên `20.0%`) vì mạng OCR học sâu `cct-xs-v2` nhạy với biến dạng tương phản cục bộ. Hướng khắc phục Pha 2 là chuyển sang **tiền xử lý thích ứng có điều kiện** theo ngưỡng độ sáng/độ nét.
+  3. **Lỗi cùng miền ký tự chứng minh vai trò của Levenshtein & Sửa tay Audit Log:** Các cặp nhầm phổ biến nhất trong kiểm thử khắc nghiệt là `3->5` (4 lần), `0->1` (3 lần), `E->F` (3 lần), `2->7` (2 lần), `Y->V` (2 lần). Do hai ký tự nhầm nằm cùng miền số hoặc cùng miền chữ nên FSM cú pháp không thể tự sửa — khẳng định sự cần thiết của **Tìm mờ Levenshtein DP (`d <= 2`)** kết hợp **sửa tay nhanh `Alt+1..3`** có lưu vết bất biến trong `LichSuSuaBienSo`.
+- **Quyền riêng tư (CLO4):** Toàn bộ 4 ảnh minh họa trong `reports/masked_screenshots/` và tệp số liệu `reports/benchmark_verified_summary.json` đều đã làm mờ & che biển số xe thật (đã chạy kiểm duyệt tự động 0 biển số thật trong `reports/`).
 
 ---
 
@@ -60,12 +62,6 @@ Hệ thống được triển khai bám sát bộ tài liệu thiết kế đã 
 
 | Giai đoạn | Hạng mục chưa xong & dự kiến hoàn thiện | Chuẩn đầu ra |
 | :--- | :--- | :---: |
-| **16/12 – 19/12** | Gán nhãn Ground Truth đầy đủ cho tập kiểm thử và mở rộng lên **50–150 ảnh** đủ 4 điều kiện (Ban ngày, Ban đêm/Lóa đèn, Biển nghiêng 2 dòng, Biển bẩn/mờ); chạy đo định lượng Ablation (OCR gốc vs Tiền xử lý + FSM) và lập ma trận cặp ký tự nhầm lẫn | CLO3, CLO4 |
-| **20/12 – 23/12** | Đồng bộ tầng truy cập dữ liệu của `AlprWebMvc` từ `SqlClient` MVP sang **EF Core `AppDbContext` + `FromSqlRaw`** đúng chuẩn học phần SOT355; hoàn thiện đăng nhập phân quyền Cookie (Admin/Guard), 6 danh mục CRUD 5 trang, Dashboard biểu đồ Chart.js (24 khung giờ quá tải & ngưỡng PCCC xe điện), trang `OcrBenchmark` và SignalR đẩy ảnh thời gian thực | CLO2, CLO3 |
-| **24/12 – 27/12** | Hoàn thiện báo cáo khoa học chính thức (bổ sung ảnh sơ đồ PowerDesigner 16.7: CDM Merise, BFD, DFD 3 cấp và SSMS Database Diagram), kiểm tra che mờ 100% ảnh biển số thật và chuẩn bị slide bảo vệ | CLO1 – CLO4 |
-
----
-
-## 4. Kho mã nguồn GitHub công khai (CLO4)
-- **URL Repository:** *(Sẽ cập nhật link ngay trong email và README sau khi push lên GitHub Public)*
-- **Cấu trúc sạch đã kiểm soát qua `.gitignore`:** Chỉ chứa mã nguồn (`alpr_ai_service/`, `AlprWebMvc/`, `scripts/`), kịch bản CSDL (`DB_NhanDienBienSo.sql`), tài liệu thiết kế (`01..03_*.docx`), báo cáo & ảnh đã che biển số (`reports/`). Tuyệt đối không đưa `.venv/`, `bin/`, `obj/`, trọng số model nặng (`.onnx`/`.pt`) hay ảnh biển số chưa làm mờ lên kho công khai.
+| **16/12 – 19/12** | Mở rộng và gán nhãn Ground Truth thật cho **50–150 ảnh thực tế** đủ 4 điều kiện (Ban ngày, Đêm thật, Lóa đèn thật, Biển bẩn/nghiêng 2 dòng); nâng cấp tiền xử lý từ cố định sang **tiền xử lý thích ứng theo ngưỡng sáng/mờ** và đo lại Ablation so sánh | CLO3, CLO4 |
+| **20/12 – 23/12** | Bổ sung **SignalR real-time (`GateMonitorHub`)** với thư viện JS lưu cục bộ offline và nút chụp **Webcam (`getUserMedia`)** trên Màn hình 1 theo Tài liệu 03; chỉnh sửa theo góp ý thực tế của giảng viên | CLO2, CLO3 |
+| **24/12 – 27/12** | Hoàn thiện báo cáo khoa học chính thức (bổ sung ảnh sơ đồ PowerDesigner 16.7: CDM Merise, BFD, DFD 3 cấp và SSMS Database Diagram), kiểm duyệt che mờ 100% ảnh biển số thật và chuẩn bị slide bảo vệ | CLO1 – CLO4 |
