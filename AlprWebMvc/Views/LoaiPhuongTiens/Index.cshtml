@@ -1,0 +1,24 @@
+@model List<LoaiPhuongTienModel>
+@{ ViewData["Title"] = "Loại phương tiện"; }
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h5 class="fw-bold mb-0">Loại phương tiện</h5>
+    <a class="btn btn-primary btn-sm" asp-action="Create">+ Thêm mới</a>
+</div>
+<partial name="_Alerts" />
+<div class="card shadow-sm"><div class="table-responsive">
+<table class="table table-sm table-striped table-hover align-middle mb-0">
+    <thead class="table-dark"><tr><th>Mã</th><th>Tên loại</th><th>Số dòng biển</th><th>Hệ số chiếm chỗ</th><th>Mô tả</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var m in Model)
+    {
+        <tr>
+            <td class="fw-semibold">@m.MaLoaiPT</td><td>@m.TenLoaiPT</td><td>@m.SoDongBienMacDinh</td><td>@m.HeSoChiemCho</td><td>@m.MoTa</td>
+            <td class="text-nowrap">
+                <a class="btn btn-outline-secondary btn-sm" asp-action="Edit" asp-route-id="@m.MaLoaiPT">Sửa</a>
+                <a class="btn btn-outline-danger btn-sm" asp-action="Delete" asp-route-id="@m.MaLoaiPT">Xóa</a>
+            </td>
+        </tr>
+    }
+    @if (Model.Count == 0) { <tr><td colspan="12" class="text-center text-muted py-3">Chưa có dữ liệu.</td></tr> }
+    </tbody>
+</table></div></div>

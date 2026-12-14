@@ -1,0 +1,9 @@
+@model LoaiPhuongTienModel
+@{ ViewData["Title"] = "Thêm Loại phương tiện"; }
+<h5 class="fw-bold mb-3">Thêm Loại phương tiện</h5>
+<partial name="_Alerts" />
+<form asp-action="Create" method="post" class="card card-body shadow-sm">
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+    <partial name="_Form" model="Model" view-data="ViewData" />
+</form>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

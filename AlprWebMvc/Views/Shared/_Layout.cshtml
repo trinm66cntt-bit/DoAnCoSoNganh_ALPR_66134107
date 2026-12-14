@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="vi">
 <head>
     <meta charset="utf-8" />
@@ -9,27 +9,7 @@
 </head>
 <body class="bg-light d-flex flex-column min-vh-100">
     <header class="sticky-top shadow-sm">
-        <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
-            <div class="container-fluid px-3">
-                <a class="navbar-brand fw-bold" asp-controller="GateMonitor" asp-action="Index">ALPR-NTU Gate</a>
-                <div class="navbar-nav me-auto align-items-lg-center">
-                    <a class="nav-link" asp-controller="GateMonitor" asp-action="Index">1. Trực cổng</a>
-                    <a class="nav-link" asp-controller="NhatKyVaoRas" asp-action="Index">2. Tra cứu Nhật ký</a>
-                    <a class="nav-link" asp-controller="Dashboard" asp-action="Index">3. Dashboard &amp; PCCC</a>
-                    <a class="nav-link" asp-controller="OcrBenchmark" asp-action="Index">4. Thực nghiệm OCR</a>
-                    <div class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">Quản trị &amp; Hậu kiểm</a>
-                        <ul class="dropdown-menu">
-                            <li><a class="dropdown-item" asp-controller="PhuongTienDangKys" asp-action="Index">Xe đăng ký nội bộ</a></li>
-                            <li><a class="dropdown-item" asp-controller="DanhSachDens" asp-action="Index">Danh sách đen</a></li>
-                            <li><a class="dropdown-item" asp-controller="NhatKyVaoRas" asp-action="AuditLog">Hậu kiểm Sửa biển số</a></li>
-                            <li><a class="dropdown-item" asp-controller="ThongKe" asp-action="Index">Thống kê nhanh</a></li>
-                        </ul>
-                    </div>
-                </div>
-                <span class="navbar-text small text-info">SV: Nguyễn Minh Trí (66134107) | DB_NhanDienBienSo (3NF)</span>
-            </div>
-        </nav>
+        <partial name="_NavbarRolePartial" />
     </header>
     <main role="main" class="flex-grow-1 container-fluid px-3 py-3">
         @RenderBody()

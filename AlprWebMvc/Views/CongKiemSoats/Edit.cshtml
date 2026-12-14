@@ -1,0 +1,9 @@
+@model CongKiemSoatModel
+@{ ViewData["IsEdit"] = true; ViewData["Title"] = "Sửa Cổng & Camera IP"; }
+<h5 class="fw-bold mb-3">Sửa Cổng & Camera IP</h5>
+<partial name="_Alerts" />
+<form asp-action="Edit" asp-route-id="@Model.MaCong" method="post" class="card card-body shadow-sm">
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+    <partial name="_Form" model="Model" />
+</form>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

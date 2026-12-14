@@ -1,0 +1,11 @@
+@model LoaiPhuongTienModel
+@using Microsoft.AspNetCore.Mvc.Rendering
+@{ var isEdit = ViewData["IsEdit"] is true; }
+<div class="row g-3">
+    <div class="col-md-3"><label asp-for="MaLoaiPT" class="form-label"></label><input asp-for="MaLoaiPT" class="form-control" readonly="@isEdit" /><span asp-validation-for="MaLoaiPT" class="text-danger small"></span></div>
+    <div class="col-md-5"><label asp-for="TenLoaiPT" class="form-label"></label><input asp-for="TenLoaiPT" class="form-control" /><span asp-validation-for="TenLoaiPT" class="text-danger small"></span></div>
+    <div class="col-md-2"><label asp-for="SoDongBienMacDinh" class="form-label"></label><select asp-for="SoDongBienMacDinh" class="form-select" asp-items="(SelectList)ViewBag.SoDong"></select></div>
+    <div class="col-md-2"><label asp-for="HeSoChiemCho" class="form-label"></label><input asp-for="HeSoChiemCho" type="number" min="1" max="10" class="form-control" /><span asp-validation-for="HeSoChiemCho" class="text-danger small"></span></div>
+    <div class="col-12"><label asp-for="MoTa" class="form-label"></label><input asp-for="MoTa" class="form-control" /><span asp-validation-for="MoTa" class="text-danger small"></span></div>
+</div>
+<div class="mt-3"><button type="submit" class="btn btn-primary">Lưu</button> <a class="btn btn-outline-secondary" asp-action="Index">Quay lại</a></div>

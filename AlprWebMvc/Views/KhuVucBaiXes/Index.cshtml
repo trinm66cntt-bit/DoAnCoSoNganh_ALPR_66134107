@@ -1,0 +1,24 @@
+@model List<KhuVucBaiXeModel>
+@{ ViewData["Title"] = "Khu vực bãi xe"; }
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h5 class="fw-bold mb-0">Khu vực bãi xe</h5>
+    <a class="btn btn-primary btn-sm" asp-action="Create">+ Thêm mới</a>
+</div>
+<partial name="_Alerts" />
+<div class="card shadow-sm"><div class="table-responsive">
+<table class="table table-sm table-striped table-hover align-middle mb-0">
+    <thead class="table-dark"><tr><th>Mã</th><th>Tên khu vực</th><th>Sức chứa quy đổi</th><th>Giới hạn xe điện</th><th>Đang chiếm</th><th>Xe điện đang đỗ</th><th>Trạng thái</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var m in Model)
+    {
+        <tr>
+            <td class="fw-semibold">@m.MaKhuVuc</td><td>@m.TenKhuVuc</td><td>@m.SucChuaQuyDoi</td><td>@m.GioiHanXeDienPCCC</td><td>@m.SoChoDangChiem</td><td>@m.SoXeDienDangDo</td><td><span class="badge @(m.TrangThaiKhuVuc == 1 ? "bg-success" : m.TrangThaiKhuVuc == 2 ? "bg-warning text-dark" : "bg-secondary")">@KhuVucBaiXeModel.TrangThaiText(m.TrangThaiKhuVuc)</span></td>
+            <td class="text-nowrap">
+                <a class="btn btn-outline-secondary btn-sm" asp-action="Edit" asp-route-id="@m.MaKhuVuc">Sửa</a>
+                <a class="btn btn-outline-danger btn-sm" asp-action="Delete" asp-route-id="@m.MaKhuVuc">Xóa</a>
+            </td>
+        </tr>
+    }
+    @if (Model.Count == 0) { <tr><td colspan="12" class="text-center text-muted py-3">Chưa có dữ liệu.</td></tr> }
+    </tbody>
+</table></div></div>

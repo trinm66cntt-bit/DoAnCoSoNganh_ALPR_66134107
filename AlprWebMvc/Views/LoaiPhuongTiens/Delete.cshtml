@@ -1,0 +1,13 @@
+@model LoaiPhuongTienModel
+@{ ViewData["Title"] = "Xóa Loại phương tiện"; }
+<h5 class="fw-bold mb-3 text-danger">Xác nhận xóa: Loại phương tiện</h5>
+<partial name="_Alerts" />
+<div class="card card-body shadow-sm">
+    <dl class="row mb-3">
+        <dt class="col-sm-3">Mã</dt><dd class="col-sm-9">@Model.MaLoaiPT</dd><dt class="col-sm-3">Tên loại</dt><dd class="col-sm-9">@Model.TenLoaiPT</dd><dt class="col-sm-3">Mô tả</dt><dd class="col-sm-9">@Model.MoTa</dd>
+    </dl>
+    <form asp-action="Delete" asp-route-id="@Model.MaLoaiPT" method="post">
+        <button type="submit" class="btn btn-danger">Xóa</button>
+        <a class="btn btn-outline-secondary" asp-action="Index">Hủy</a>
+    </form>
+</div>

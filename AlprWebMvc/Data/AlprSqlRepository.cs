@@ -1,4 +1,4 @@
-using System.Data;
+﻿using System.Data;
 using AlprWebMvc.Models;
 using Microsoft.Data.SqlClient;
 
@@ -677,4 +677,193 @@ public class AlprSqlRepository
 
     // ===================== OCR stats (cho OcrBenchmark) =====================
     public async Task<List<OcrConditionStatRow>> GetOcrStatsAsync() => (await GetThongKeAsync()).OcrStats;
+
+    // ===================== Auth + 4 danh muc =====================
+    private static string Sha256Hex(string s) =>
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(s))).ToLowerInvariant();
+
+    public static string HashPassword(string pwd) => Sha256Hex(pwd);
+
+    private static byte ParseVaiTro(IDataRecord rd)
+    {
+        var raw = Str(rd, "VaiTro")?.Trim() ?? "";
+        if (byte.TryParse(raw, out var b) && b is >= 1 and <= 3) return b;
+        var l = raw.ToLowerInvariant();
+        if (l.Contains("admin") || l.Contains("quản trị")) return 1;
+        if (l.Contains("guard") || l.Contains("bảo vệ")) return 2;
+        return 3;
+    }
+
+    private static NhanVienModel ReadNv(IDataRecord rd) => new()
+    {
+        MaNV = StrReq(rd, "MaNV"),
+        HoTen = StrReq(rd, "HoTen"),
+        DienThoai = StrReq(rd, "DienThoai"),
+        Email = Str(rd, "Email"),
+        TenDangNhap = StrReq(rd, "TenDangNhap"),
+        MatKhauBam = StrReq(rd, "MatKhauBam"),
+        VaiTro = ParseVaiTro(rd),
+        TrangThaiLamViec = Bool(rd, "TrangThaiLamViec")
+    };
+
+    private async Task<List<T>> ListSpAsync<T>(string sp, Func<IDataRecord, T> read)
+    {
+        var list = new List<T>();
+        await using var conn = new SqlConnection(_connStr);
+        await using var cmd = new SqlCommand(sp, conn) { CommandType = CommandType.StoredProcedure };
+        await conn.OpenAsync();
+        await using var rd = await cmd.ExecuteReaderAsync();
+        while (await rd.ReadAsync()) list.Add(read(rd));
+        return list;
+    }
+
+    private async Task<T?> OneSpAsync<T>(string sp, string param, string key, Func<IDataRecord, T> read) where T : class
+    {
+        await using var conn = new SqlConnection(_connStr);
+        await using var cmd = new SqlCommand(sp, conn) { CommandType = CommandType.StoredProcedure };
+        cmd.Parameters.AddWithValue(param, key);
+        await conn.OpenAsync();
+        await using var rd = await cmd.ExecuteReaderAsync();
+        return await rd.ReadAsync() ? read(rd) : null;
+    }
+
+    private async Task ExecSpAsync(string sp, Action<SqlCommand> bind)
+    {
+        await using var conn = new SqlConnection(_connStr);
+        await using var cmd = new SqlCommand(sp, conn) { CommandType = CommandType.StoredProcedure };
+        bind(cmd);
+        await conn.OpenAsync();
+        await cmd.ExecuteNonQueryAsync();
+    }
+
+    // --- Authenticate ---
+    public async Task<NhanVienModel?> AuthenticateStaffAsync(string username, string sha256Hash)
+    {
+        var all = await ListSpAsync("NhanVien_DS", ReadNv);
+        return all.FirstOrDefault(n =>
+            string.Equals(n.TenDangNhap, username?.Trim(), StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(n.MatKhauBam?.Trim(), sha256Hash, StringComparison.OrdinalIgnoreCase) &&
+            n.TrangThaiLamViec);
+    }
+
+    // --- LoaiPhuongTien ---
+    private static LoaiPhuongTienModel ReadLpt(IDataRecord rd) => new()
+    {
+        MaLoaiPT = StrReq(rd, "MaLoaiPT"),
+        TenLoaiPT = StrReq(rd, "TenLoaiPT"),
+        SoDongBienMacDinh = Byte(rd, "SoDongBienMacDinh"),
+        HeSoChiemCho = Convert.ToByte(Math.Round(Dec(rd, "HeSoChiemCho"))),
+        MoTa = Str(rd, "MoTa")
+    };
+
+    private static void BindLpt(SqlCommand c, LoaiPhuongTienModel m)
+    {
+        c.Parameters.AddWithValue("@MaLoaiPT", m.MaLoaiPT.Trim());
+        c.Parameters.AddWithValue("@TenLoaiPT", m.TenLoaiPT.Trim());
+        c.Parameters.AddWithValue("@SoDongBienMacDinh", m.SoDongBienMacDinh);
+        c.Parameters.AddWithValue("@HeSoChiemCho", m.HeSoChiemCho);
+        c.Parameters.AddWithValue("@MoTa", string.IsNullOrWhiteSpace(m.MoTa) ? DBNull.Value : m.MoTa.Trim());
+    }
+
+    public Task<List<LoaiPhuongTienModel>> GetLoaiPhuongTiensAsync() => ListSpAsync("LoaiPhuongTien_DS", ReadLpt);
+    public Task<LoaiPhuongTienModel?> GetLoaiPhuongTienAsync(string id) => OneSpAsync("LoaiPhuongTien_CT", "@MaLoaiPT", id, ReadLpt);
+    public Task CreateLoaiPhuongTienAsync(LoaiPhuongTienModel m) => ExecSpAsync("LoaiPhuongTien_Them", c => BindLpt(c, m));
+    public Task UpdateLoaiPhuongTienAsync(LoaiPhuongTienModel m) => ExecSpAsync("LoaiPhuongTien_Sua", c => BindLpt(c, m));
+    public Task DeleteLoaiPhuongTienAsync(string id) => ExecSpAsync("LoaiPhuongTien_Xoa", c => c.Parameters.AddWithValue("@MaLoaiPT", id));
+
+    // --- KhuVucBaiXe ---
+    private static KhuVucBaiXeModel ReadKv(IDataRecord rd) => new()
+    {
+        MaKhuVuc = StrReq(rd, "MaKhuVuc"),
+        TenKhuVuc = StrReq(rd, "TenKhuVuc"),
+        SucChuaQuyDoi = (short)Int(rd, "SucChuaQuyDoi"),
+        GioiHanXeDienPCCC = (short)Int(rd, "GioiHanXeDienPCCC"),
+        SoChoDangChiem = (short)Int(rd, "SoChoDangChiem"),
+        SoXeDienDangDo = (short)Int(rd, "SoXeDienDangDo"),
+        TrangThaiKhuVuc = Byte(rd, "TrangThaiKhuVuc")
+    };
+
+    private static void BindKv(SqlCommand c, KhuVucBaiXeModel m)
+    {
+        c.Parameters.AddWithValue("@MaKhuVuc", m.MaKhuVuc.Trim());
+        c.Parameters.AddWithValue("@TenKhuVuc", m.TenKhuVuc.Trim());
+        c.Parameters.AddWithValue("@SucChuaQuyDoi", m.SucChuaQuyDoi);
+        c.Parameters.AddWithValue("@GioiHanXeDienPCCC", m.GioiHanXeDienPCCC);
+        c.Parameters.AddWithValue("@TrangThaiKhuVuc", m.TrangThaiKhuVuc);
+    }
+
+    public Task<List<KhuVucBaiXeModel>> GetKhuVucBaiXesAsync() => ListSpAsync("KhuVucBaiXe_DS", ReadKv);
+    public Task<KhuVucBaiXeModel?> GetKhuVucBaiXeAsync(string id) => OneSpAsync("KhuVucBaiXe_CT", "@MaKhuVuc", id, ReadKv);
+    public Task CreateKhuVucBaiXeAsync(KhuVucBaiXeModel m) => ExecSpAsync("KhuVucBaiXe_Them", c => BindKv(c, m));
+    public Task UpdateKhuVucBaiXeAsync(KhuVucBaiXeModel m) => ExecSpAsync("KhuVucBaiXe_Sua", c => BindKv(c, m));
+    public Task DeleteKhuVucBaiXeAsync(string id) => ExecSpAsync("KhuVucBaiXe_Xoa", c => c.Parameters.AddWithValue("@MaKhuVuc", id));
+
+    // --- CongKiemSoat ---
+    private static CongKiemSoatModel ReadCong(IDataRecord rd) => new()
+    {
+        MaCong = StrReq(rd, "MaCong"),
+        TenCong = StrReq(rd, "TenCong"),
+        HuongLan = Byte(rd, "HuongLan"),
+        DiaChiLuonCamera = StrReq(rd, "DiaChiLuonCamera"),
+        TrangThaiHoatDong = Byte(rd, "TrangThaiHoatDong"),
+        MaKhuVuc = StrReq(rd, "MaKhuVuc"),
+        TenKhuVuc = Str(rd, "TenKhuVuc")
+    };
+
+    private static void BindCong(SqlCommand c, CongKiemSoatModel m)
+    {
+        c.Parameters.AddWithValue("@MaCong", m.MaCong.Trim());
+        c.Parameters.AddWithValue("@TenCong", m.TenCong.Trim());
+        c.Parameters.AddWithValue("@HuongLan", m.HuongLan);
+        c.Parameters.AddWithValue("@DiaChiLuonCamera", m.DiaChiLuonCamera.Trim());
+        c.Parameters.AddWithValue("@TrangThaiHoatDong", m.TrangThaiHoatDong);
+        c.Parameters.AddWithValue("@MaKhuVuc", m.MaKhuVuc.Trim());
+    }
+
+    public Task<List<CongKiemSoatModel>> GetCongKiemSoatsAsync() => ListSpAsync("CongKiemSoat_DS", ReadCong);
+    public Task<CongKiemSoatModel?> GetCongKiemSoatAsync(string id) => OneSpAsync("CongKiemSoat_CT", "@MaCong", id, ReadCong);
+    public Task CreateCongKiemSoatAsync(CongKiemSoatModel m) => ExecSpAsync("CongKiemSoat_Them", c => BindCong(c, m));
+    public Task UpdateCongKiemSoatAsync(CongKiemSoatModel m) => ExecSpAsync("CongKiemSoat_Sua", c => BindCong(c, m));
+    public Task DeleteCongKiemSoatAsync(string id) => ExecSpAsync("CongKiemSoat_Xoa", c => c.Parameters.AddWithValue("@MaCong", id));
+
+    // --- NhanVien ---
+    private static void BindNv(SqlCommand c, NhanVienModel m)
+    {
+        c.Parameters.AddWithValue("@MaNV", m.MaNV.Trim());
+        c.Parameters.AddWithValue("@HoTen", m.HoTen.Trim());
+        c.Parameters.AddWithValue("@DienThoai", m.DienThoai.Trim());
+        c.Parameters.AddWithValue("@Email", string.IsNullOrWhiteSpace(m.Email) ? DBNull.Value : m.Email.Trim());
+        c.Parameters.AddWithValue("@TenDangNhap", m.TenDangNhap.Trim());
+        c.Parameters.AddWithValue("@MatKhauBam", m.MatKhauBam);
+        c.Parameters.AddWithValue("@VaiTro", m.VaiTro);
+        c.Parameters.AddWithValue("@TrangThaiLamViec", m.TrangThaiLamViec);
+    }
+
+    public Task<List<NhanVienModel>> GetNhanViensAsync() => ListSpAsync("NhanVien_DS", ReadNv);
+    public Task<NhanVienModel?> GetNhanVienAsync(string id) => OneSpAsync("NhanVien_CT", "@MaNV", id, ReadNv);
+
+    public Task CreateNhanVienAsync(NhanVienModel m)
+    {
+        m.MatKhauBam = Sha256Hex(m.MatKhauMoi ?? string.Empty);
+        return ExecSpAsync("NhanVien_Them", c => BindNv(c, m));
+    }
+
+    public async Task UpdateNhanVienAsync(NhanVienModel m)
+    {
+        if (!string.IsNullOrEmpty(m.MatKhauMoi))
+        {
+            m.MatKhauBam = Sha256Hex(m.MatKhauMoi);
+        }
+        else
+        {
+            var cur = await GetNhanVienAsync(m.MaNV)
+                      ?? throw new InvalidOperationException("Không tìm thấy nhân viên " + m.MaNV);
+            if (string.IsNullOrEmpty(cur.MatKhauBam))
+                throw new InvalidOperationException("Không đọc được mật khẩu băm hiện tại; hãy nhập mật khẩu mới.");
+            m.MatKhauBam = cur.MatKhauBam;
+        }
+        await ExecSpAsync("NhanVien_Sua", c => BindNv(c, m));
+    }
+
+    public Task DeleteNhanVienAsync(string id) => ExecSpAsync("NhanVien_Xoa", c => c.Parameters.AddWithValue("@MaNV", id));
 }

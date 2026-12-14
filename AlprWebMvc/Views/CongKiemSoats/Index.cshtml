@@ -1,0 +1,24 @@
+@model List<CongKiemSoatModel>
+@{ ViewData["Title"] = "Cổng & Camera IP"; }
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h5 class="fw-bold mb-0">Cổng & Camera IP</h5>
+    <a class="btn btn-primary btn-sm" asp-action="Create">+ Thêm mới</a>
+</div>
+<partial name="_Alerts" />
+<div class="card shadow-sm"><div class="table-responsive">
+<table class="table table-sm table-striped table-hover align-middle mb-0">
+    <thead class="table-dark"><tr><th>Mã</th><th>Tên cổng</th><th>Hướng làn</th><th>Luồng camera</th><th>Trạng thái</th><th>Khu vực</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var m in Model)
+    {
+        <tr>
+            <td class="fw-semibold">@m.MaCong</td><td>@m.TenCong</td><td>@CongKiemSoatModel.HuongText(m.HuongLan)</td><td class="font-monospace small">@m.DiaChiLuonCamera</td><td><span class="badge @(m.TrangThaiHoatDong == 1 ? "bg-success" : m.TrangThaiHoatDong == 2 ? "bg-warning text-dark" : "bg-secondary")">@CongKiemSoatModel.TrangThaiText(m.TrangThaiHoatDong)</span></td><td>@(m.TenKhuVuc ?? m.MaKhuVuc)</td>
+            <td class="text-nowrap">
+                <a class="btn btn-outline-secondary btn-sm" asp-action="Edit" asp-route-id="@m.MaCong">Sửa</a>
+                <a class="btn btn-outline-danger btn-sm" asp-action="Delete" asp-route-id="@m.MaCong">Xóa</a>
+            </td>
+        </tr>
+    }
+    @if (Model.Count == 0) { <tr><td colspan="12" class="text-center text-muted py-3">Chưa có dữ liệu.</td></tr> }
+    </tbody>
+</table></div></div>

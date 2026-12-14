@@ -1,0 +1,12 @@
+@model KhuVucBaiXeModel
+@using Microsoft.AspNetCore.Mvc.Rendering
+@{ var isEdit = ViewData["IsEdit"] is true; }
+<div class="row g-3">
+    <div class="col-md-3"><label asp-for="MaKhuVuc" class="form-label"></label><input asp-for="MaKhuVuc" class="form-control" readonly="@isEdit" /><span asp-validation-for="MaKhuVuc" class="text-danger small"></span></div>
+    <div class="col-md-5"><label asp-for="TenKhuVuc" class="form-label"></label><input asp-for="TenKhuVuc" class="form-control" /><span asp-validation-for="TenKhuVuc" class="text-danger small"></span></div>
+    <div class="col-md-4"><label asp-for="TrangThaiKhuVuc" class="form-label"></label><select asp-for="TrangThaiKhuVuc" class="form-select" asp-items="(SelectList)ViewBag.TrangThai"></select></div>
+    <div class="col-md-6"><label asp-for="SucChuaQuyDoi" class="form-label"></label><input asp-for="SucChuaQuyDoi" type="number" min="1" class="form-control" /><span asp-validation-for="SucChuaQuyDoi" class="text-danger small"></span></div>
+    <div class="col-md-6"><label asp-for="GioiHanXeDienPCCC" class="form-label"></label><input asp-for="GioiHanXeDienPCCC" type="number" min="0" class="form-control" /><span asp-validation-for="GioiHanXeDienPCCC" class="text-danger small"></span></div>
+    @if (isEdit) { <div class="col-12 small text-muted">Số chỗ đang chiếm (@Model.SoChoDangChiem) và số xe điện đang đỗ (@Model.SoXeDienDangDo) do hệ thống tự cập nhật (chỉ đọc).</div> }
+</div>
+<div class="mt-3"><button type="submit" class="btn btn-primary">Lưu</button> <a class="btn btn-outline-secondary" asp-action="Index">Quay lại</a></div>

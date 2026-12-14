@@ -1,0 +1,12 @@
+@model CongKiemSoatModel
+@using Microsoft.AspNetCore.Mvc.Rendering
+@{ var isEdit = ViewData["IsEdit"] is true; }
+<div class="row g-3">
+    <div class="col-md-3"><label asp-for="MaCong" class="form-label"></label><input asp-for="MaCong" class="form-control" readonly="@isEdit" /><span asp-validation-for="MaCong" class="text-danger small"></span></div>
+    <div class="col-md-5"><label asp-for="TenCong" class="form-label"></label><input asp-for="TenCong" class="form-control" /><span asp-validation-for="TenCong" class="text-danger small"></span></div>
+    <div class="col-md-4"><label asp-for="MaKhuVuc" class="form-label"></label><select asp-for="MaKhuVuc" class="form-select" asp-items="(SelectList)ViewBag.KhuVuc"></select></div>
+    <div class="col-md-6"><label asp-for="HuongLan" class="form-label"></label><select asp-for="HuongLan" class="form-select" asp-items="(SelectList)ViewBag.Huong"></select></div>
+    <div class="col-md-6"><label asp-for="TrangThaiHoatDong" class="form-label"></label><select asp-for="TrangThaiHoatDong" class="form-select" asp-items="(SelectList)ViewBag.TrangThai"></select></div>
+    <div class="col-12"><label asp-for="DiaChiLuonCamera" class="form-label"></label><input asp-for="DiaChiLuonCamera" class="form-control" placeholder="rtsp://... hoặc http://..." /><span asp-validation-for="DiaChiLuonCamera" class="text-danger small"></span></div>
+</div>
+<div class="mt-3"><button type="submit" class="btn btn-primary">Lưu</button> <a class="btn btn-outline-secondary" asp-action="Index">Quay lại</a></div>

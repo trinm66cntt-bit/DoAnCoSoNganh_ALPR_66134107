@@ -1,0 +1,55 @@
+@model LoginViewModel
+@{ ViewData["Title"] = "Đăng nhập"; }
+<div class="row justify-content-center mt-4">
+    <div class="col-md-5 col-lg-4">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h5 class="fw-bold mb-3">Đăng nhập hệ thống ALPR</h5>
+                <form asp-action="Login" method="post" id="frmLogin">
+                    <input type="hidden" asp-for="ReturnUrl" />
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2"></div>
+                    <div class="mb-3">
+                        <label asp-for="TenDangNhap" class="form-label"></label>
+                        <input asp-for="TenDangNhap" class="form-control" autocomplete="username" autofocus />
+                        <span asp-validation-for="TenDangNhap" class="text-danger small"></span>
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="MatKhau" class="form-label"></label>
+                        <input asp-for="MatKhau" class="form-control" autocomplete="current-password" />
+                        <span asp-validation-for="MatKhau" class="text-danger small"></span>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">Đăng nhập</button>
+                </form>
+            </div>
+        </div>
+        <div class="card border-info mt-3 shadow-sm">
+            <div class="card-header bg-info-subtle fw-semibold small">Tài khoản demo (bấm để điền nhanh)</div>
+            <ul class="list-group list-group-flush small">
+                <li class="list-group-item d-flex justify-content-between align-items-center">
+                    <span><code>minhtri_admin</code> / <code>123456</code> <span class="badge bg-danger">Admin</span></span>
+                    <button type="button" class="btn btn-outline-primary btn-sm demo-fill" data-u="minhtri_admin" data-p="123456">Điền</button>
+                </li>
+                <li class="list-group-item d-flex justify-content-between align-items-center">
+                    <span><code>baove_ca1</code> / <code>12345678</code> <span class="badge bg-success">Bảo vệ</span></span>
+                    <button type="button" class="btn btn-outline-primary btn-sm demo-fill" data-u="baove_ca1" data-p="12345678">Điền</button>
+                </li>
+                <li class="list-group-item d-flex justify-content-between align-items-center">
+                    <span><code>an_ninh_pccc</code> / <code>123456789</code> <span class="badge bg-warning text-dark">An ninh PCCC</span></span>
+                    <button type="button" class="btn btn-outline-primary btn-sm demo-fill" data-u="an_ninh_pccc" data-p="123456789">Điền</button>
+                </li>
+            </ul>
+        </div>
+    </div>
+</div>
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        document.querySelectorAll('.demo-fill').forEach(function (b) {
+            b.addEventListener('click', function () {
+                document.getElementById('TenDangNhap').value = b.dataset.u;
+                document.getElementById('MatKhau').value = b.dataset.p;
+                document.getElementById('TenDangNhap').focus();
+            });
+        });
+    </script>
+}

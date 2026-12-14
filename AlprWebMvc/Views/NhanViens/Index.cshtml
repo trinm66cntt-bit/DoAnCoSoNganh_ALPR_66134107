@@ -1,0 +1,24 @@
+@model List<NhanVienModel>
+@{ ViewData["Title"] = "Nhân viên & Phân quyền"; }
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h5 class="fw-bold mb-0">Nhân viên & Phân quyền</h5>
+    <a class="btn btn-primary btn-sm" asp-action="Create">+ Thêm mới</a>
+</div>
+<partial name="_Alerts" />
+<div class="card shadow-sm"><div class="table-responsive">
+<table class="table table-sm table-striped table-hover align-middle mb-0">
+    <thead class="table-dark"><tr><th>Mã</th><th>Họ tên</th><th>Điện thoại</th><th>Email</th><th>Tên đăng nhập</th><th>Vai trò</th><th>Làm việc</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var m in Model)
+    {
+        <tr>
+            <td class="fw-semibold">@m.MaNV</td><td>@m.HoTen</td><td>@m.DienThoai</td><td>@m.Email</td><td>@m.TenDangNhap</td><td>@NhanVienModel.VaiTroText(m.VaiTro)</td><td>@if (m.TrangThaiLamViec) { <span class="badge bg-success">Đang làm</span> } else { <span class="badge bg-secondary">Nghỉ</span> }</td>
+            <td class="text-nowrap">
+                <a class="btn btn-outline-secondary btn-sm" asp-action="Edit" asp-route-id="@m.MaNV">Sửa</a>
+                <a class="btn btn-outline-danger btn-sm" asp-action="Delete" asp-route-id="@m.MaNV">Xóa</a>
+            </td>
+        </tr>
+    }
+    @if (Model.Count == 0) { <tr><td colspan="12" class="text-center text-muted py-3">Chưa có dữ liệu.</td></tr> }
+    </tbody>
+</table></div></div>

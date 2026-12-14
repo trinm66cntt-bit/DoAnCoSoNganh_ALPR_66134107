@@ -1,0 +1,13 @@
+@model CongKiemSoatModel
+@{ ViewData["Title"] = "Xóa Cổng & Camera IP"; }
+<h5 class="fw-bold mb-3 text-danger">Xác nhận xóa: Cổng & Camera IP</h5>
+<partial name="_Alerts" />
+<div class="card card-body shadow-sm">
+    <dl class="row mb-3">
+        <dt class="col-sm-3">Mã</dt><dd class="col-sm-9">@Model.MaCong</dd><dt class="col-sm-3">Tên cổng</dt><dd class="col-sm-9">@Model.TenCong</dd><dt class="col-sm-3">Hướng làn</dt><dd class="col-sm-9">@CongKiemSoatModel.HuongText(Model.HuongLan)</dd><dt class="col-sm-3">Camera</dt><dd class="col-sm-9">@Model.DiaChiLuonCamera</dd>
+    </dl>
+    <form asp-action="Delete" asp-route-id="@Model.MaCong" method="post">
+        <button type="submit" class="btn btn-danger">Xóa</button>
+        <a class="btn btn-outline-secondary" asp-action="Index">Hủy</a>
+    </form>
+</div>

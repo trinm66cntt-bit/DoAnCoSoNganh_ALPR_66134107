@@ -1,10 +1,12 @@
-﻿using AlprWebMvc.Data;
+using AlprWebMvc.Data;
 using AlprWebMvc.Models;
 using AlprWebMvc.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace AlprWebMvc.Controllers;
 
+[Authorize(Roles = "Admin,SecuritySupervisor")]
 public class OcrBenchmarkController : Controller
 {
     private readonly AlprSqlRepository _repo;

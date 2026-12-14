@@ -1,0 +1,13 @@
+@model NhanVienModel
+@{ ViewData["Title"] = "Xóa Nhân viên & Phân quyền"; }
+<h5 class="fw-bold mb-3 text-danger">Xác nhận xóa: Nhân viên & Phân quyền</h5>
+<partial name="_Alerts" />
+<div class="card card-body shadow-sm">
+    <dl class="row mb-3">
+        <dt class="col-sm-3">Mã</dt><dd class="col-sm-9">@Model.MaNV</dd><dt class="col-sm-3">Họ tên</dt><dd class="col-sm-9">@Model.HoTen</dd><dt class="col-sm-3">Tên đăng nhập</dt><dd class="col-sm-9">@Model.TenDangNhap</dd><dt class="col-sm-3">Vai trò</dt><dd class="col-sm-9">@NhanVienModel.VaiTroText(Model.VaiTro)</dd>
+    </dl>
+    <form asp-action="Delete" asp-route-id="@Model.MaNV" method="post">
+        <button type="submit" class="btn btn-danger">Xóa</button>
+        <a class="btn btn-outline-secondary" asp-action="Index">Hủy</a>
+    </form>
+</div>

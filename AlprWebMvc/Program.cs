@@ -1,10 +1,18 @@
 using AlprWebMvc.Data;
 using AlprWebMvc.Services;
+using Microsoft.AspNetCore.Authentication.Cookies;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllersWithViews();
 builder.Services.AddScoped<AlprSqlRepository>();
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(o =>
+    {
+        o.LoginPath = "/Account/Login";
+        o.AccessDeniedPath = "/Account/AccessDenied";
+        o.ExpireTimeSpan = TimeSpan.FromHours(8);
+    });
 builder.Services.AddHttpClient<AlprAiClient>(client =>
 {
     var baseUrl = builder.Configuration["AlprAiService:BaseUrl"] ?? "http://127.0.0.1:8000";
@@ -21,6 +29,7 @@ if (!app.Environment.IsDevelopment())
 
 app.UseStaticFiles();
 app.UseRouting();
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllerRoute(

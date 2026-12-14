@@ -1,11 +1,13 @@
 using AlprWebMvc.Data;
 using AlprWebMvc.Models;
 using AlprWebMvc.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
 
 namespace AlprWebMvc.Controllers;
 
+[Authorize(Roles = "Admin,Guard,SecuritySupervisor")]
 public class GateMonitorController : Controller
 {
     private readonly AlprSqlRepository _repo;
@@ -18,6 +20,9 @@ public class GateMonitorController : Controller
         _ai = ai;
         _env = env;
     }
+
+    private string CurrentMaNv() =>
+        User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "NV02";
 
     private async Task<GateMonitorPageViewModel> BuildBaseViewModelAsync()
     {
@@ -58,6 +63,7 @@ public class GateMonitorController : Controller
         vm.SelectedMaCong = maCong;
         vm.SelectedHuongVaoRa = huongVaoRa;
         vm.SelectedLoaiNhienLieu = loaiNhienLieu;
+        maNvTruc = CurrentMaNv();
         vm.SelectedMaNVTruc = maNvTruc;
         vm.EnablePreprocess = enablePreprocess;
         vm.EnableFsm = enableFsm;
@@ -171,7 +177,7 @@ public class GateMonitorController : Controller
 
         try
         {
-            await _repo.ManualEditPlateAsync(maNhatKy, bienSoMoi, lyDoSua, thoiGianThaoTacGiay, maNvSua);
+            await _repo.ManualEditPlateAsync(maNhatKy, bienSoMoi, lyDoSua, thoiGianThaoTacGiay, CurrentMaNv());
             TempData["StatusMessage"] = $"Da luu sua tay luot #{maNhatKy} -> {bienSoMoi.Trim().ToUpperInvariant()} & ghi vet Audit Log (LichSuSuaBienSo).";
         }
         catch (SqlException sqlEx)

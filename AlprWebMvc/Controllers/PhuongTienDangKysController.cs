@@ -1,11 +1,13 @@
-﻿using AlprWebMvc.Data;
+using AlprWebMvc.Data;
 using AlprWebMvc.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.Data.SqlClient;
 
 namespace AlprWebMvc.Controllers;
 
+[Authorize(Roles = "Admin,SecuritySupervisor")]
 public class PhuongTienDangKysController : Controller
 {
     private readonly AlprSqlRepository _repo;

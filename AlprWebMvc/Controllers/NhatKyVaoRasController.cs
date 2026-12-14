@@ -1,9 +1,11 @@
 using AlprWebMvc.Data;
 using AlprWebMvc.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace AlprWebMvc.Controllers;
 
+[Authorize(Roles = "Admin,Guard,SecuritySupervisor")]
 public class NhatKyVaoRasController : Controller
 {
     private readonly AlprSqlRepository _repo;
@@ -35,6 +37,7 @@ public class NhatKyVaoRasController : Controller
     }
 
     [HttpGet]
+    [Authorize(Roles = "Admin,SecuritySupervisor")]
     public async Task<IActionResult> AuditLog()
     {
         var rows = await _repo.GetAuditLogsAsync();

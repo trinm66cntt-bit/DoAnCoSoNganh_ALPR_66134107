@@ -1,8 +1,10 @@
-﻿using AlprWebMvc.Data;
+using AlprWebMvc.Data;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace AlprWebMvc.Controllers;
 
+[Authorize(Roles = "Admin,SecuritySupervisor")]
 public class DashboardController : Controller
 {
     private readonly AlprSqlRepository _repo;
