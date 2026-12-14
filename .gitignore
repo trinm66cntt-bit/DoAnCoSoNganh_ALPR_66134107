@@ -46,3 +46,6 @@ Thumbs.db
 
 # Khong day CSV bien so chua che len GitHub cong khai (CLO4)
 reports/benchmark_preliminary.csv
+
+# CLO4: khong day anh chup bien so xe trong captures/ len GitHub
+AlprWebMvc/wwwroot/captures/
