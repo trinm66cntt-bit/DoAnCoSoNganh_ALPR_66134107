@@ -1,19 +1,19 @@
-# THEO DOI TIEN DO DO AN CO SO NGANH (CLO1 - CLO4)
-- De tai: Nhan dien bien so xe ra/vao cong (ALPR)
-- Sinh vien: Nguyen Minh Tri - MSSV: 66134107 - Lop: 66.CNTT-3
-- Giang vien huong dan: ThS. Tran Viet Thi
-- Moc kiem tra qua trinh: 11:00 Thu Ba 15/12/2026 (Phong NDN 709)
-- Han cuoi: 27/12/2026
+# THEO DÕI TIẾN ĐỘ ĐỒ ÁN CƠ SỞ NGÀNH (CLO1 - CLO4)
+- Đề tài: Nhận diện biển số xe ra/vào cổng (ALPR)
+- Sinh viên: Nguyễn Minh Trí - MSSV: 66134107 - Lớp: 66.CNTT-3
+- Giảng viên hướng dẫn: ThS. Trần Viết Thi
+- Mốc kiểm tra quá trình (sơ bộ): 11:00 Thứ Ba 15/12/2026 (Phòng NDN 709)
+- Hạn hoàn thành cuối: 27/12/2026
 
-## Cot A - Hoan thanh truoc 11:00 ngay 15/12/2026
-- [x] CLO1/CLO2: Tai lieu thiet ke CSDL 3NF (8 bang), Backend/OOP, UX/UI va kich ban `DB_NhanDienBienSo.sql`
-- [x] CLO4: Khoi tao kho ma nguon Git + `.gitignore` sach + `AGENTS.md`
-- [ ] CLO2: Nap thanh cong `DB_NhanDienBienSo.sql` len MS SQL Server (`localhost`)
-- [ ] CLO3: Chay that Python 3.11 AI Service (ONNX + Tien xu ly + FSM TT58/TT24) va do 10-15 anh bien so VN mau
-- [ ] CLO3: Chay that ASP.NET Core MVC (`AlprWebMvc`) ket noi SQL Server: Upload anh goi AI -> luu `sp_GhiNhanVaDoiSanhVaoRa` -> sua tay `sp_SuaBienSoThuCong` -> tra cuu `sp_TraCuuNhatKyDaNang`
-- [ ] CLO4: Push GitHub public + Gui Email & Bao cao tien do so bo (da lam mo bien so that)
+## Pha 1 - Chốt báo cáo sơ bộ trước 11:00 ngày 15/12/2026
+- [x] CLO1/CLO2: Hoàn thiện 3 tài liệu thiết kế chuẩn học phần NTU (CSDL 3NF 8 bảng, Backend OOP/Big-O, UX/UI Razor MVC) và kịch bản `DB_NhanDienBienSo.sql`
+- [x] CLO2: Nạp chạy thật `DB_NhanDienBienSo.sql` lên MS SQL Server (8 bảng 3NF, 4 Composite/Filtered B-Tree Index, 3 Triggers, 47 SP/UDF)
+- [x] CLO3: Hoàn thiện Python 3.11 AI Service (`alpr_ai_service/`, OOP 6 giao diện ABC + ONNX CPU + Tiền xử lý + FSM TT58/TT24 + Levenshtein DP); PASS 9/9 unit tests & đo thử 15 ảnh VN công khai (15/15 định vị, độ trễ TB 36.3 ms/ảnh; đối chứng tốc độ với RapidOCR)
+- [x] CLO3: Hoàn thiện bản MVP ASP.NET Core MVC (`AlprWebMvc/`, .NET 10) kết nối SQL Server & Python AI, PASS E2E 4/4 tuyến (Trực cổng upload + lưu SP, sửa tay + Audit Log, tra cứu đa năng, thống kê OCR & PCCC)
+- [x] CLO4: Tạo ảnh minh họa đã làm mờ/che biển số thật (`reports/masked_screenshots/`) và Báo cáo tiến độ sơ bộ (`reports/BaoCao_TienDo_SoBo_15_12_2026.md`)
+- [ ] CLO4: Push GitHub public & gửi Email báo cáo kèm link Git cho Thầy trước 11:00 ngày 15/12/2026
 
-## Cot B - Hoan thien giai doan 16/12 -> 27/12/2026
-- [ ] CLO3/CLO4: Do thuc nghiem 100-200 anh du 4 dieu kien (Ngay, Dem/Loa, Nghieng 2 dong, Bun mo) & phan tich cap nham ky tu
-- [ ] CLO3: Hoan thien Dashboard PCCC xe dien + qua tai 24h, OcrBenchmark UI, SignalR real-time, Cookie Auth & 6 danh muc CRUD
-- [ ] CLO4: Hoan thien bao cao khoa hoc chuan, so do PowerDesigner/SSMS va slide bao ve
+## Pha 2 - Hoàn thiện theo góp ý giảng viên (16/12 -> 27/12/2026)
+- [ ] CLO3/CLO4 (16/12 - 19/12): Gán nhãn Ground Truth đầy đủ và mở rộng tập test 50-150 ảnh đủ 4 điều kiện (Ngày, Đêm/Lóa đèn, Nghiêng 2 dòng, Bùn mờ); đo Ablation trước/sau tiền xử lý & FSM, lập ma trận cặp ký tự nhầm
+- [ ] CLO2/CLO3 (20/12 - 23/12): Đồng bộ tầng Data sang EF Core `AppDbContext` + `FromSqlRaw` chuẩn SOT355; hoàn thiện đăng nhập phân quyền Cookie (Admin/Guard), 6 danh mục CRUD 5 trang, Dashboard Chart.js 24h + PCCC, OcrBenchmark UI và SignalR real-time
+- [ ] CLO1-CLO4 (24/12 - 27/12): Bổ sung sơ đồ PowerDesigner (CDM Merise, BFD, DFD 3 cấp) & SSMS Database Diagram vào báo cáo khoa học chính thức, kiểm duyệt che biển số 100%, chuẩn bị slide & phản biện

@@ -1,0 +1,102 @@
+@model AlprWebMvc.Models.LogSearchPageViewModel
+@{
+    ViewData["Title"] = "Tra cuu Nhat ky Vao/Ra";
+}
+
+<h5 class="fw-bold mb-3">MAN HINH 2: TRA CUU NHAT KY XE VAO/RA (sp_TraCuuNhatKyDaNang + B-Tree Index)</h5>
+
+<div class="card shadow-sm mb-3">
+    <div class="card-body">
+        <form method="get" class="row g-2 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Tu khoa bien so</label>
+                <input type="text" name="tuKhoaBienSo" value="@Model.TuKhoaBienSo" placeholder="VD: 79-N2, 59-U1..." class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Huong</label>
+                <select name="huongVaoRa" class="form-select form-select-sm">
+                    <option value="">-- Tat ca --</option>
+                    <option value="1" selected="@(Model.HuongVaoRa == 1)">Luot VAO</option>
+                    <option value="2" selected="@(Model.HuongVaoRa == 2)">Luot RA</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Nhien lieu</label>
+                <select name="loaiNhienLieu" class="form-select form-select-sm">
+                    <option value="">-- Tat ca --</option>
+                    <option value="1" selected="@(Model.LoaiNhienLieu == 1)">Xe xang</option>
+                    <option value="2" selected="@(Model.LoaiNhienLieu == 2)">Xe dien (EV)</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Canh bao</label>
+                <select name="coCanhBao" class="form-select form-select-sm">
+                    <option value="">-- Tat ca --</option>
+                    <option value="0" selected="@(Model.CoCanhBao == 0)">0 - Hop le</option>
+                    <option value="1" selected="@(Model.CoCanhBao == 1)">1 - Danh sach den</option>
+                    <option value="2" selected="@(Model.CoCanhBao == 2)">2 - Anti-Passback</option>
+                    <option value="3" selected="@(Model.CoCanhBao == 3)">3 - Lech mau/loai</option>
+                    <option value="4" selected="@(Model.CoCanhBao == 4)">4 - Qua han</option>
+                </select>
+            </div>
+            <div class="col-md-3 d-flex gap-2">
+                <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Loc ket qua</button>
+                <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Dat lai</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-header bg-white small fw-semibold">Tong so ban ghi khop: @Model.Logs.Count</div>
+    <div class="table-responsive">
+        <table class="table table-sm table-bordered table-hover mb-0 small align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>#</th>
+                    <th>Thoi gian</th>
+                    <th>Cong / Khu vuc</th>
+                    <th>Huong</th>
+                    <th>OCR Goc</th>
+                    <th>Sau FSM</th>
+                    <th>Bien Chinh Thuc</th>
+                    <th>Tin cay / Tre</th>
+                    <th>Loai / Nhien lieu / Mau</th>
+                    <th>Canh bao</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var r in Model.Logs)
+                {
+                    <tr>
+                        <td>@r.MaNhatKy</td>
+                        <td>@r.ThoiGianQuaCong.ToString("dd/MM/yyyy HH:mm:ss")</td>
+                        <td>@r.TenCong<br /><span class="text-muted">@r.TenKhuVuc</span></td>
+                        <td>@r.TenHuong</td>
+                        <td class="font-monospace text-muted">@(r.BienSoOCRGoc ?? "---")</td>
+                        <td class="font-monospace">@(r.BienSoHauXuLy ?? "---")</td>
+                        <td class="font-monospace fw-bold">
+                            @r.BienSoChinhThuc
+                            @if (r.DaSuaTay)
+                            {
+                                <span class="badge bg-dark">Da sua tay</span>
+                            }
+                        </td>
+                        <td>@r.DoTinCayOCR% / @r.DoTreXuLyMs ms</td>
+                        <td>@r.TenLoaiPT<br /><span class="badge bg-secondary">@r.NhienLieu</span> @r.MauXeNhanDien</td>
+                        <td>
+                            @if (r.CoCanhBao == 0)
+                            {
+                                <span class="badge bg-success">Hop le</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-danger">Ma CB: @r.CoCanhBao</span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

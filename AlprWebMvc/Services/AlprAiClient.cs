@@ -1,0 +1,61 @@
+using System.Net.Http.Headers;
+using System.Text.Json;
+using AlprWebMvc.Models;
+
+namespace AlprWebMvc.Services;
+
+public class AlprAiClient
+{
+    private readonly HttpClient _http;
+
+    public AlprAiClient(HttpClient http)
+    {
+        _http = http;
+    }
+
+    public async Task<bool> CheckHealthAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            using var resp = await _http.GetAsync("/health", ct);
+            return resp.IsSuccessStatusCode;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public async Task<AiRecognizeResponse> RecognizeAsync(
+        Stream fileStream,
+        string fileName,
+        string contentType,
+        string gateCode,
+        byte direction,
+        bool enablePreprocess,
+        bool enableFsm,
+        IEnumerable<string> activePlates,
+        CancellationToken ct = default)
+    {
+        using var form = new MultipartFormDataContent();
+        var streamContent = new StreamContent(fileStream);
+        streamContent.Headers.ContentType = new MediaTypeHeaderValue(
+            string.IsNullOrWhiteSpace(contentType) ? "image/jpeg" : contentType);
+        form.Add(streamContent, "file", string.IsNullOrWhiteSpace(fileName) ? "upload.jpg" : fileName);
+        form.Add(new StringContent(gateCode), "gate_code");
+        form.Add(new StringContent(direction.ToString()), "direction");
+        form.Add(new StringContent(enablePreprocess ? "true" : "false"), "enable_preprocess");
+        form.Add(new StringContent(enableFsm ? "true" : "false"), "enable_fsm");
+        form.Add(new StringContent(JsonSerializer.Serialize(activePlates)), "active_plates_json");
+
+        using var resp = await _http.PostAsync("/api/v1/recognize", form, ct);
+        var json = await resp.Content.ReadAsStringAsync(ct);
+        if (!resp.IsSuccessStatusCode)
+        {
+            throw new InvalidOperationException($"Python AI Service HTTP {(int)resp.StatusCode}: {json}");
+        }
+
+        return JsonSerializer.Deserialize<AiRecognizeResponse>(json)
+               ?? throw new InvalidOperationException("Khong doc duoc phan hoi JSON tu Python AI Service.");
+    }
+}

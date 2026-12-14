@@ -1,0 +1,66 @@
+@model AlprWebMvc.Models.ThongKePageViewModel
+@{
+    ViewData["Title"] = "Thong ke OCR & PCCC";
+}
+
+<h5 class="fw-bold mb-3">THONG KE DO CHINH XAC OCR (TRUOC/SAU FSM - CLO3/CLO4) &amp; PCCC XE DIEN</h5>
+
+<div class="card shadow-sm mb-4">
+    <div class="card-header bg-white fw-semibold">1. So sanh BienSoOCRGoc vs BienSoHauXuLy (sp_ThongKeSaiSoOCRTheoDieuKienAnh)</div>
+    <div class="table-responsive">
+        <table class="table table-sm table-bordered mb-0 small">
+            <thead class="table-light">
+                <tr>
+                    <th>Dieu kien anh</th>
+                    <th>So mau</th>
+                    <th>Chinh xac OCR Goc (%)</th>
+                    <th>Chinh xac Sau FSM (%)</th>
+                    <th>Ca phai sua tay</th>
+                    <th>Tin cay TB (%)</th>
+                    <th>Do tre TB (ms)</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var s in Model.OcrStats)
+                {
+                    <tr>
+                        <td>@s.MoTaDieuKienAnh</td>
+                        <td>@s.TongSoMau</td>
+                        <td>@s.TyLeChinhXacOCRGoc%</td>
+                        <td class="fw-bold text-success">@s.TyLeChinhXacSauHauXuLy%</td>
+                        <td>@s.SoCaPhaiSuaTay</td>
+                        <td>@s.DoTinCayTrungBinh.ToString("F2")%</td>
+                        <td>@s.DoTreTrungBinhMs ms</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-header bg-white fw-semibold">2. Giam sat Suc chua &amp; Tran an toan Xe dien PCCC (sp_ThongKeKhungGioQuaTaiVaPCCC)</div>
+    <div class="table-responsive">
+        <table class="table table-sm table-bordered mb-0 small">
+            <thead class="table-light">
+                <tr>
+                    <th>Khu vuc</th>
+                    <th>Lap day (Cho / Suc chua)</th>
+                    <th>Xe dien EV / Tran PCCC</th>
+                    <th>Trang thai PCCC</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var a in Model.PcccAreas)
+                {
+                    <tr>
+                        <td><strong>@a.MaKhuVuc</strong> - @a.TenKhuVuc</td>
+                        <td>@a.SoChoDangChiem / @a.SucChuaQuyDoi (@a.TyLeLapDayPhanTram%)</td>
+                        <td>@a.SoXeDienDangDo / @a.GioiHanXeDienPCCC (@a.TyLeChiemNguongPCCC%)</td>
+                        <td><span class="badge @(a.TyLeChiemNguongPCCC >= 80 ? "bg-danger" : "bg-success")">@a.TrangThaiAnToanPCCC</span></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

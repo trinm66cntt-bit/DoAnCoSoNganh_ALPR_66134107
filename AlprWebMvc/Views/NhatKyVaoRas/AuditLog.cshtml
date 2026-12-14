@@ -1,0 +1,39 @@
+@model List<AlprWebMvc.Models.AuditLogRow>
+@{
+    ViewData["Title"] = "Hau kiem Sua bien so";
+}
+
+<h5 class="fw-bold mb-3">LICH SU HAU KIEM SUA BIEN SO THU CONG (LichSuSuaBienSo - Chi doc)</h5>
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-sm table-bordered table-hover mb-0 small">
+            <thead class="table-light">
+                <tr>
+                    <th>Ma Audit</th>
+                    <th>Ma Nhat Ky</th>
+                    <th>Bien Truoc Sua</th>
+                    <th>Bien Sau Sua</th>
+                    <th>Ly Do Sua</th>
+                    <th>Thoi Gian Sua</th>
+                    <th>Thao Tac (giay)</th>
+                    <th>Ma NV</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var r in Model)
+                {
+                    <tr>
+                        <td>@r.MaLichSuSua</td>
+                        <td>#@r.MaNhatKy</td>
+                        <td class="font-monospace text-danger">@r.BienSoTruocSua</td>
+                        <td class="font-monospace text-success fw-bold">@r.BienSoSauSua</td>
+                        <td>@r.LyDoSua</td>
+                        <td>@r.ThoiGianSua.ToString("dd/MM/yyyy HH:mm:ss")</td>
+                        <td>@(r.ThoiGianThaoTacGiay?.ToString() ?? "-") s</td>
+                        <td>@r.MaNVSua</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
