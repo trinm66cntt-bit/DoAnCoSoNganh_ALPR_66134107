@@ -1,0 +1,11 @@
+# AGENTS.md - ALPR Gate System (Do An Co So Nganh - NTU)
+- Stack: Python 3.11 (.\.venv\Scripts\python.exe, NEVER Python 3.14) + FastAPI/ONNX CPU (alpr_ai_service/) + ASP.NET Core MVC net10.0 (AlprWebMvc/) + MS SQL Server (localhost, TrustServerCertificate=True, DB_NhanDienBienSo).
+- DB Contract: 8 tables 3NF in DB_NhanDienBienSo.sql (LoaiPhuongTien, KhuVucBaiXe, CongKiemSoat, NhanVien, PhuongTienDangKy, DanhSachDen, NhatKyVaoRa, LichSuSuaBienSo).
+- DB Access: Use existing Stored Procedures (sp_GhiNhanVaDoiSanhVaoRa, sp_SuaBienSoThuCong, sp_TraCuuNhatKyDaNang, sp_ThongKeKhungGioQuaTaiVaPCCC, sp_ThongKeSaiSoOCRTheoDieuKienAnh, *_DS/_CT/_Them/_Sua/_Xoa). Do NOT alter SQL schema without approval.
+- AI OOP Contract: Keep ABC interfaces (IVideoFrameBuffer, ISessionFilter, IPlateDetector, IPlatePreprocessor, IPlateOcrEngine, IPlatePostProcessor, AlprGatePipeline) and VN FSM rules (TT58 + TT24/2023 + Levenshtein DP).
+- HTTP Contract: Python AI at http://127.0.0.1:8000 (GET /health, POST /api/v1/recognize); Web MVC at http://127.0.0.1:5000.
+- Privacy (CLO4): NEVER commit raw personal photos, unmasked plates, or model weights (.pt, .onnx, .pth).
+- Forbidden Paths: Do NOT modify/scan bin/, obj/, .vs/, .venv/, __pycache__/, .git/, models/weights/, datasets/.
+- Shell Rule (Windows PS 5.1): Use ; (never &&/||), set $env:PYTHONIOENCODING='utf-8', check $LASTEXITCODE.
+- Git Rule: NEVER run git commit or git push automatically. Only report changed files and verification results.
+- Verify Before Finish: Python (py_compile + smoke test) and .NET (dotnet build). Stop after 1 failed build/test (1-Strike).

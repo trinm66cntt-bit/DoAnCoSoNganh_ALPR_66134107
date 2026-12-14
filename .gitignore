@@ -1,0 +1,45 @@
+# Python & Virtual Environment
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# .NET / Visual Studio / Rider
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.cache
+wwwroot/uploads/
+AlprWebMvc/wwwroot/uploads/
+
+# Large AI Model Weights & Caches
+models/weights/
+*.pt
+*.pth
+*.onnx
+*.bin
+*.pb
+*.h5
+*.tflite
+
+# Datasets & Privacy (khong day anh bien so chua lam mo len GitHub cong khai)
+datasets/sample_vn_plates/*
+!datasets/sample_vn_plates/.gitkeep
+datasets/raw_private/
+
+# Tai lieu tham khao lon khong thuoc ma nguon
+GiaoTrinhTuHocChiTietALPRFull.pdf
+*.zip
+*.rar
+*.mp4
+*.avi
+
+# OS / Editor / Env
+.DS_Store
+Thumbs.db
+.env
+*.log
