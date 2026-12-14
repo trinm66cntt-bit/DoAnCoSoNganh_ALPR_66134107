@@ -49,3 +49,6 @@ reports/benchmark_preliminary.csv
 
 # CLO4: khong day anh chup bien so xe trong captures/ len GitHub
 AlprWebMvc/wwwroot/captures/
+
+# Microsoft Office lock files
+~$*
