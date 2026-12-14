@@ -112,6 +112,7 @@ public class LogRowViewModel
     public byte CoCanhBao { get; set; }
     public string DuongDanAnhToanCanh { get; set; } = string.Empty;
     public string? DuongDanAnhBienSo { get; set; }
+    public int? KhoangCachLevenshtein { get; set; }
 }
 
 public class AuditLogRow
@@ -178,6 +179,8 @@ public class LogSearchPageViewModel
     public byte? LoaiNhienLieu { get; set; }
     public byte? CoCanhBao { get; set; }
     public string? MaKhuVuc { get; set; }
+    public bool BatTimMoLevenshtein { get; set; }
+    public byte NguongKhoangCach { get; set; } = 2;
     public List<AreaOption> Areas { get; set; } = new();
     public List<LogRowViewModel> Logs { get; set; } = new();
 }

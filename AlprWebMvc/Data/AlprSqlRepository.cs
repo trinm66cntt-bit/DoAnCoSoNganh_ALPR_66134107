@@ -161,50 +161,103 @@ public class AlprSqlRepository
         byte? huongVaoRa = null,
         byte? loaiNhienLieu = null,
         byte? coCanhBao = null,
-        string? maKhuVuc = null)
+        string? maKhuVuc = null,
+        bool batTimMoLevenshtein = false,
+        byte nguongKhoangCach = 2)
     {
         var list = new List<LogRowViewModel>();
         await using var conn = new SqlConnection(_connStr);
-        await using var cmd = new SqlCommand("sp_TraCuuNhatKyDaNang", conn)
+        await using var cmd = new SqlCommand { Connection = conn };
+
+        var useFuzzy = batTimMoLevenshtein && !string.IsNullOrWhiteSpace(tuKhoaBienSo);
+        if (!useFuzzy)
         {
-            CommandType = CommandType.StoredProcedure
-        };
-        cmd.Parameters.AddWithValue("@TuKhoaBienSo", string.IsNullOrWhiteSpace(tuKhoaBienSo) ? DBNull.Value : tuKhoaBienSo.Trim());
-        cmd.Parameters.AddWithValue("@TuNgay", DBNull.Value);
-        cmd.Parameters.AddWithValue("@DenNgay", DBNull.Value);
-        cmd.Parameters.AddWithValue("@HuongVaoRa", (object?)huongVaoRa ?? DBNull.Value);
-        cmd.Parameters.AddWithValue("@LoaiNhienLieu", (object?)loaiNhienLieu ?? DBNull.Value);
-        cmd.Parameters.AddWithValue("@CoCanhBao", (object?)coCanhBao ?? DBNull.Value);
-        cmd.Parameters.AddWithValue("@MaKhuVuc", string.IsNullOrWhiteSpace(maKhuVuc) ? DBNull.Value : maKhuVuc.Trim());
+            cmd.CommandText = "sp_TraCuuNhatKyDaNang";
+            cmd.CommandType = CommandType.StoredProcedure;
+            cmd.Parameters.AddWithValue("@TuKhoaBienSo", string.IsNullOrWhiteSpace(tuKhoaBienSo) ? DBNull.Value : tuKhoaBienSo.Trim());
+            cmd.Parameters.AddWithValue("@TuNgay", DBNull.Value);
+            cmd.Parameters.AddWithValue("@DenNgay", DBNull.Value);
+            cmd.Parameters.AddWithValue("@HuongVaoRa", (object?)huongVaoRa ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("@LoaiNhienLieu", (object?)loaiNhienLieu ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("@CoCanhBao", (object?)coCanhBao ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("@MaKhuVuc", string.IsNullOrWhiteSpace(maKhuVuc) ? DBNull.Value : maKhuVuc.Trim());
+        }
+        else
+        {
+            cmd.CommandType = CommandType.Text;
+            cmd.CommandText = @"
+SELECT
+    nk.MaNhatKy,
+    nk.ThoiGianQuaCong,
+    CASE nk.HuongVaoRa WHEN 1 THEN N'Lượt VÀO' WHEN 2 THEN N'Lượt RA' ELSE N'Khác' END AS TenHuong,
+    nk.BienSoOCRGoc,
+    nk.BienSoHauXuLy,
+    nk.BienSoChinhThuc,
+    nk.DoTinCayOCR,
+    nk.DoTreXuLyMs,
+    ISNULL(lp.TenLoaiPT, N'Chưa rõ') AS TenLoaiPT,
+    CASE nk.LoaiNhienLieu WHEN 1 THEN N'Xe xăng' WHEN 2 THEN N'Xe điện' ELSE N'Khác' END AS NhienLieu,
+    nk.MauXeNhanDien,
+    c.TenCong,
+    kv.TenKhuVuc,
+    ISNULL(nv.HoTen, N'Hệ thống') AS NhanVienTruc,
+    nk.DaSuaTay,
+    nk.CoCanhBao,
+    ISNULL(nk.DuongDanAnhToanCanh, N'') AS DuongDanAnhToanCanh,
+    nk.DuongDanAnhBienSo,
+    CAST(dbo.fn_TinhKhoangCachLevenshtein(nk.BienSoChinhThuc, @TuKhoaBienSo) AS INT) AS KhoangCachLevenshtein
+FROM NhatKyVaoRa nk
+INNER JOIN CongKiemSoat c ON nk.MaCong = c.MaCong
+INNER JOIN KhuVucBaiXe kv ON c.MaKhuVuc = kv.MaKhuVuc
+LEFT JOIN LoaiPhuongTien lp ON nk.MaLoaiPT = lp.MaLoaiPT
+LEFT JOIN NhanVien nv ON nk.MaNVTruc = nv.MaNV
+WHERE dbo.fn_TinhKhoangCachLevenshtein(nk.BienSoChinhThuc, @TuKhoaBienSo) <= @NguongKhoangCach
+  AND (@HuongVaoRa IS NULL OR nk.HuongVaoRa = @HuongVaoRa)
+  AND (@LoaiNhienLieu IS NULL OR nk.LoaiNhienLieu = @LoaiNhienLieu)
+  AND (@CoCanhBao IS NULL OR nk.CoCanhBao = @CoCanhBao)
+  AND (@MaKhuVuc IS NULL OR kv.MaKhuVuc = @MaKhuVuc)
+ORDER BY KhoangCachLevenshtein ASC, nk.ThoiGianQuaCong DESC;";
+            cmd.Parameters.AddWithValue("@TuKhoaBienSo", tuKhoaBienSo!.Trim().ToUpperInvariant());
+            cmd.Parameters.AddWithValue("@NguongKhoangCach", (int)nguongKhoangCach);
+            cmd.Parameters.AddWithValue("@HuongVaoRa", (object?)huongVaoRa ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("@LoaiNhienLieu", (object?)loaiNhienLieu ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("@CoCanhBao", (object?)coCanhBao ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("@MaKhuVuc", string.IsNullOrWhiteSpace(maKhuVuc) ? DBNull.Value : maKhuVuc.Trim());
+        }
 
         await conn.OpenAsync();
         await using var rd = await cmd.ExecuteReaderAsync();
         while (await rd.ReadAsync())
         {
-            list.Add(new LogRowViewModel
-            {
-                MaNhatKy = rd.GetInt64(rd.GetOrdinal("MaNhatKy")),
-                ThoiGianQuaCong = rd.GetDateTime(rd.GetOrdinal("ThoiGianQuaCong")),
-                TenHuong = rd.GetString(rd.GetOrdinal("TenHuong")),
-                BienSoOCRGoc = rd.IsDBNull(rd.GetOrdinal("BienSoOCRGoc")) ? null : rd.GetString(rd.GetOrdinal("BienSoOCRGoc")),
-                BienSoHauXuLy = rd.IsDBNull(rd.GetOrdinal("BienSoHauXuLy")) ? null : rd.GetString(rd.GetOrdinal("BienSoHauXuLy")),
-                BienSoChinhThuc = rd.GetString(rd.GetOrdinal("BienSoChinhThuc")),
-                DoTinCayOCR = rd.GetDecimal(rd.GetOrdinal("DoTinCayOCR")),
-                DoTreXuLyMs = rd.GetInt16(rd.GetOrdinal("DoTreXuLyMs")),
-                TenLoaiPT = rd.GetString(rd.GetOrdinal("TenLoaiPT")),
-                NhienLieu = rd.GetString(rd.GetOrdinal("NhienLieu")),
-                MauXeNhanDien = rd.IsDBNull(rd.GetOrdinal("MauXeNhanDien")) ? null : rd.GetString(rd.GetOrdinal("MauXeNhanDien")),
-                TenCong = rd.GetString(rd.GetOrdinal("TenCong")),
-                TenKhuVuc = rd.GetString(rd.GetOrdinal("TenKhuVuc")),
-                NhanVienTruc = rd.GetString(rd.GetOrdinal("NhanVienTruc")),
-                DaSuaTay = rd.GetBoolean(rd.GetOrdinal("DaSuaTay")),
-                CoCanhBao = rd.GetByte(rd.GetOrdinal("CoCanhBao")),
-                DuongDanAnhToanCanh = rd.GetString(rd.GetOrdinal("DuongDanAnhToanCanh")),
-                DuongDanAnhBienSo = rd.IsDBNull(rd.GetOrdinal("DuongDanAnhBienSo")) ? null : rd.GetString(rd.GetOrdinal("DuongDanAnhBienSo"))
-            });
+            list.Add(MapLogRow(rd, useFuzzy));
         }
         return list;
     }
+
+    private static LogRowViewModel MapLogRow(SqlDataReader rd, bool includeLevenshtein) => new()
+    {
+        MaNhatKy = rd.GetInt64(rd.GetOrdinal("MaNhatKy")),
+        ThoiGianQuaCong = rd.GetDateTime(rd.GetOrdinal("ThoiGianQuaCong")),
+        TenHuong = rd.GetString(rd.GetOrdinal("TenHuong")),
+        BienSoOCRGoc = rd.IsDBNull(rd.GetOrdinal("BienSoOCRGoc")) ? null : rd.GetString(rd.GetOrdinal("BienSoOCRGoc")),
+        BienSoHauXuLy = rd.IsDBNull(rd.GetOrdinal("BienSoHauXuLy")) ? null : rd.GetString(rd.GetOrdinal("BienSoHauXuLy")),
+        BienSoChinhThuc = rd.GetString(rd.GetOrdinal("BienSoChinhThuc")),
+        DoTinCayOCR = rd.GetDecimal(rd.GetOrdinal("DoTinCayOCR")),
+        DoTreXuLyMs = rd.GetInt16(rd.GetOrdinal("DoTreXuLyMs")),
+        TenLoaiPT = rd.GetString(rd.GetOrdinal("TenLoaiPT")),
+        NhienLieu = rd.GetString(rd.GetOrdinal("NhienLieu")),
+        MauXeNhanDien = rd.IsDBNull(rd.GetOrdinal("MauXeNhanDien")) ? null : rd.GetString(rd.GetOrdinal("MauXeNhanDien")),
+        TenCong = rd.GetString(rd.GetOrdinal("TenCong")),
+        TenKhuVuc = rd.GetString(rd.GetOrdinal("TenKhuVuc")),
+        NhanVienTruc = rd.GetString(rd.GetOrdinal("NhanVienTruc")),
+        DaSuaTay = rd.GetBoolean(rd.GetOrdinal("DaSuaTay")),
+        CoCanhBao = rd.GetByte(rd.GetOrdinal("CoCanhBao")),
+        DuongDanAnhToanCanh = rd.GetString(rd.GetOrdinal("DuongDanAnhToanCanh")),
+        DuongDanAnhBienSo = rd.IsDBNull(rd.GetOrdinal("DuongDanAnhBienSo")) ? null : rd.GetString(rd.GetOrdinal("DuongDanAnhBienSo")),
+        KhoangCachLevenshtein = includeLevenshtein && !rd.IsDBNull(rd.GetOrdinal("KhoangCachLevenshtein"))
+            ? rd.GetInt32(rd.GetOrdinal("KhoangCachLevenshtein"))
+            : null
+    };
 
     public async Task<List<AuditLogRow>> GetAuditLogsAsync()
     {

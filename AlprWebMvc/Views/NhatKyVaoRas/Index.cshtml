@@ -43,6 +43,28 @@
                 <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Lọc kết quả</button>
                 <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Đặt lại</a>
             </div>
+            <div class="col-12 d-flex flex-wrap align-items-center justify-content-between gap-2 pt-1">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="chkTimMoLevenshtein" name="batTimMoLevenshtein" value="true" checked="@Model.BatTimMoLevenshtein" />
+                    <label class="form-check-label small" for="chkTimMoLevenshtein">
+                        Tìm mờ Levenshtein (d &lt;= 2)
+                    </label>
+                </div>
+                @if (User.IsInRole("Admin") || User.IsInRole("SecuritySupervisor"))
+                {
+                    <a asp-action="ExportCsv"
+                       asp-route-tuKhoaBienSo="@Model.TuKhoaBienSo"
+                       asp-route-huongVaoRa="@Model.HuongVaoRa"
+                       asp-route-loaiNhienLieu="@Model.LoaiNhienLieu"
+                       asp-route-coCanhBao="@Model.CoCanhBao"
+                       asp-route-maKhuVuc="@Model.MaKhuVuc"
+                       asp-route-batTimMoLevenshtein="@Model.BatTimMoLevenshtein"
+                       asp-route-nguongKhoangCach="@Model.NguongKhoangCach"
+                       class="btn btn-success btn-sm">
+                        Xuất CSV
+                    </a>
+                }
+            </div>
         </form>
     </div>
 </div>
@@ -78,6 +100,10 @@
                         <td class="font-monospace">@(r.BienSoHauXuLy ?? "---")</td>
                         <td class="font-monospace fw-bold">
                             @r.BienSoChinhThuc
+                            @if (r.KhoangCachLevenshtein.HasValue)
+                            {
+                                <span class="badge bg-info text-dark ms-1">d=@r.KhoangCachLevenshtein</span>
+                            }
                             @if (r.DaSuaTay)
                             {
                                 <span class="badge bg-dark">Đã sửa tay</span>
