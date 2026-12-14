@@ -43,3 +43,6 @@ GiaoTrinhTuHocChiTietALPRFull.pdf
 Thumbs.db
 .env
 *.log
+
+# Khong day CSV bien so chua che len GitHub cong khai (CLO4)
+reports/benchmark_preliminary.csv
