@@ -187,3 +187,25 @@ public class ThongKePageViewModel
     public List<OcrConditionStatRow> OcrStats { get; set; } = new();
     public List<PcccAreaStatRow> PcccAreas { get; set; } = new();
 }
+
+public class LogDetailModalDto
+{
+    public long MaNhatKy { get; set; }
+    public DateTime ThoiGianQuaCong { get; set; }
+    public byte HuongVaoRa { get; set; }
+    public string? BienSoOCRGoc { get; set; }
+    public string? BienSoHauXuLy { get; set; }
+    public string BienSoChinhThuc { get; set; } = string.Empty;
+    public decimal DoTinCayOCR { get; set; }
+    public byte DieuKienAnh { get; set; }
+    public short DoTreXuLyMs { get; set; }
+    public string? MauXeNhanDien { get; set; }
+    public byte CoCanhBao { get; set; }
+    public bool DaSuaTay { get; set; }
+    public string DuongDanAnhToanCanh { get; set; } = string.Empty;
+    public string? DuongDanAnhBienSo { get; set; }
+    public DateTime? LinkedEntryTime { get; set; }
+    public string? LinkedEntryFullImage { get; set; }
+    public string? LinkedEntryPlateImage { get; set; }
+    public List<AuditLogRow> AuditTrail { get; set; } = new();
+}

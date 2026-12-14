@@ -40,4 +40,15 @@ public class NhatKyVaoRasController : Controller
         var rows = await _repo.GetAuditLogsAsync();
         return View(rows);
     }
+
+    [HttpGet]
+    public async Task<IActionResult> DetailsJson(long id)
+    {
+        var detail = await _repo.GetLogDetailWithAuditAsync(id);
+        if (detail == null)
+        {
+            return NotFound();
+        }
+        return Json(detail);
+    }
 }

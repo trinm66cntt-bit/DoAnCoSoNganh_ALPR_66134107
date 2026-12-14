@@ -63,6 +63,7 @@
                     <th>Tin cậy / Trễ</th>
                     <th>Loại / Nhiên liệu / Màu</th>
                     <th>Cảnh báo</th>
+                    <th class="text-center">Thao tác</th>
                 </tr>
             </thead>
             <tbody>
@@ -94,9 +95,202 @@
                                 <span class="badge bg-danger">Mã CB: @r.CoCanhBao</span>
                             }
                         </td>
+                        <td class="text-center">
+                            <button type="button" class="btn btn-outline-primary btn-sm btn-view-detail" data-id="@r.MaNhatKy">Chi tiết</button>
+                        </td>
                     </tr>
                 }
             </tbody>
         </table>
     </div>
 </div>
+
+<div class="modal fade" id="modalNhatKyDetail" tabindex="-1" aria-labelledby="modalNhatKyDetailLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header bg-dark text-white py-2">
+                <h6 class="modal-title fw-bold" id="modalNhatKyDetailLabel">Chi tiết lượt qua cổng #<span id="mdMaNhatKy">---</span></h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <div id="mdLoading" class="text-center py-4 text-muted">Đang tải dữ liệu...</div>
+                <div id="mdError" class="alert alert-danger d-none">Không thể tải thông tin chi tiết lượt qua cổng.</div>
+                <div id="mdContent" class="d-none">
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <div class="card h-100">
+                                <div class="card-header py-1 small fw-bold d-flex justify-content-between">
+                                    <span>Ảnh lúc VÀO (Đối ứng)</span>
+                                    <span id="mdLinkedEntryTime" class="text-muted fw-normal"></span>
+                                </div>
+                                <div class="card-body p-2 text-center">
+                                    <div id="mdEntryFullImg" class="mb-2"></div>
+                                    <div id="mdEntryPlateImg"></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card h-100">
+                                <div class="card-header py-1 small fw-bold d-flex justify-content-between">
+                                    <span>Ảnh hiện tại tại cổng</span>
+                                    <span id="mdCurrentTime" class="text-muted fw-normal"></span>
+                                </div>
+                                <div class="card-body p-2 text-center">
+                                    <div id="mdCurrentFullImg" class="mb-2"></div>
+                                    <div id="mdCurrentPlateImg"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card mb-3">
+                        <div class="card-header py-1 small fw-bold">Chuỗi nhận diện &amp; Thông số kỹ thuật</div>
+                        <div class="card-body py-2 small">
+                            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                                <span class="text-muted">OCR Gốc:</span>
+                                <span id="mdOcrRaw" class="font-monospace px-2 py-1 bg-light border rounded">---</span>
+                                <span>&rarr;</span>
+                                <span class="text-muted">Sau FSM:</span>
+                                <span id="mdOcrFsm" class="font-monospace px-2 py-1 bg-light border rounded">---</span>
+                                <span>&rarr;</span>
+                                <span class="text-muted">Chính thức:</span>
+                                <span id="mdPlateFinal" class="font-monospace fw-bold fs-6 px-2 py-1 bg-primary-subtle border border-primary rounded">---</span>
+                                <span id="mdManualBadge" class="badge bg-dark d-none">Đã sửa tay</span>
+                            </div>
+                            <div class="d-flex flex-wrap gap-2">
+                                <span class="badge bg-info text-dark">Độ tin cậy: <span id="mdConfidence">0</span>%</span>
+                                <span class="badge bg-secondary">Độ trễ: <span id="mdLatency">0</span> ms</span>
+                                <span class="badge bg-dark">Màu xe: <span id="mdColor">---</span></span>
+                                <span id="mdAlertBadge" class="badge bg-success">Hợp lệ</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header py-1 small fw-bold">Lịch sử sửa biển số thủ công (LichSuSuaBienSo)</div>
+                        <div class="table-responsive">
+                            <table class="table table-sm table-bordered mb-0 small align-middle">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>#</th>
+                                        <th>Thời gian sửa</th>
+                                        <th>Biển trước sửa</th>
+                                        <th>Biển sau sửa</th>
+                                        <th>Lý do sửa</th>
+                                        <th>Thao tác (giây)</th>
+                                        <th>NV sửa</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="mdAuditBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer py-2">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Đóng</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    (function () {
+        function escapeHtml(text) {
+            return $('<div>').text(text ?? '').html();
+        }
+
+        function renderImageBox(path, altText, emptyText) {
+            if (!path) {
+                return '<div class="p-3 text-center bg-light border rounded small text-muted">' + escapeHtml(emptyText) + '</div>';
+            }
+            if (path.indexOf('/captures/') === 0) {
+                return '<div class="p-3 text-center bg-light border rounded">' +
+                    '<span class="badge bg-warning text-dark mb-1">Ảnh demo seed</span>' +
+                    '<div class="small text-muted font-monospace text-break">' + escapeHtml(path) + '</div>' +
+                    '</div>';
+            }
+            return '<img src="' + escapeHtml(path) + '" class="img-fluid rounded border" style="max-height:240px;object-fit:contain;" alt="' + escapeHtml(altText) + '" />';
+        }
+
+        function formatDateTime(isoStr) {
+            if (!isoStr) return '';
+            var d = new Date(isoStr);
+            if (isNaN(d.getTime())) return isoStr;
+            return d.toLocaleString('vi-VN');
+        }
+
+        $(document).on('click', '.btn-view-detail', function () {
+            var id = $(this).data('id');
+            $('#mdMaNhatKy').text(id);
+            $('#mdLoading').removeClass('d-none');
+            $('#mdError').addClass('d-none');
+            $('#mdContent').addClass('d-none');
+
+            var modalEl = document.getElementById('modalNhatKyDetail');
+            var modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+            modal.show();
+
+            $.getJSON('/NhatKyVaoRas/DetailsJson?id=' + encodeURIComponent(id))
+                .done(function (data) {
+                    $('#mdMaNhatKy').text(data.maNhatKy);
+                    $('#mdCurrentTime').text(formatDateTime(data.thoiGianQuaCong));
+
+                    if (data.linkedEntryTime) {
+                        $('#mdLinkedEntryTime').text(formatDateTime(data.linkedEntryTime));
+                        $('#mdEntryFullImg').html(renderImageBox(data.linkedEntryFullImage, 'Ảnh toàn cảnh lúc vào', 'Không có ảnh toàn cảnh lúc vào'));
+                        $('#mdEntryPlateImg').html(data.linkedEntryPlateImage ? renderImageBox(data.linkedEntryPlateImage, 'Ảnh biển số lúc vào', '') : '');
+                    } else {
+                        $('#mdLinkedEntryTime').text('');
+                        $('#mdEntryFullImg').html('<div class="p-3 text-center bg-light border rounded small text-muted">Không có lượt vào đối ứng (Lượt VÀO hoặc chưa ghép cặp)</div>');
+                        $('#mdEntryPlateImg').empty();
+                    }
+
+                    $('#mdCurrentFullImg').html(renderImageBox(data.duongDanAnhToanCanh, 'Ảnh toàn cảnh hiện tại', 'Không có ảnh toàn cảnh'));
+                    $('#mdCurrentPlateImg').html(data.duongDanAnhBienSo ? renderImageBox(data.duongDanAnhBienSo, 'Ảnh biển số hiện tại', '') : '');
+
+                    $('#mdOcrRaw').text(data.bienSoOCRGoc || '---');
+                    $('#mdOcrFsm').text(data.bienSoHauXuLy || '---');
+                    $('#mdPlateFinal').text(data.bienSoChinhThuc || '---');
+                    $('#mdManualBadge').toggleClass('d-none', !data.daSuaTay);
+
+                    $('#mdConfidence').text(data.doTinCayOCR);
+                    $('#mdLatency').text(data.doTreXuLyMs);
+                    $('#mdColor').text(data.mauXeNhanDien || 'Không rõ');
+
+                    var $alertBadge = $('#mdAlertBadge');
+                    if (data.coCanhBao === 0) {
+                        $alertBadge.removeClass('bg-danger').addClass('bg-success').text('Hợp lệ');
+                    } else {
+                        $alertBadge.removeClass('bg-success').addClass('bg-danger').text('Cảnh báo (Mã: ' + data.coCanhBao + ')');
+                    }
+
+                    var $tbody = $('#mdAuditBody').empty();
+                    if (data.auditTrail && data.auditTrail.length > 0) {
+                        $.each(data.auditTrail, function (_, a) {
+                            var $tr = $('<tr>');
+                            $tr.append($('<td>').text(a.maLichSuSua));
+                            $tr.append($('<td>').text(formatDateTime(a.thoiGianSua)));
+                            $tr.append($('<td class="font-monospace text-muted">').text(a.bienSoTruocSua));
+                            $tr.append($('<td class="font-monospace fw-bold">').text(a.bienSoSauSua));
+                            $tr.append($('<td>').text(a.lyDoSua));
+                            $tr.append($('<td>').text(a.thoiGianThaoTacGiay ?? '---'));
+                            $tr.append($('<td>').text(a.maNVSua));
+                            $tbody.append($tr);
+                        });
+                    } else {
+                        $tbody.append('<tr><td colspan="7" class="text-center text-muted py-2">Chưa có lịch sử sửa tay.</td></tr>');
+                    }
+
+                    $('#mdLoading').addClass('d-none');
+                    $('#mdContent').removeClass('d-none');
+                })
+                .fail(function () {
+                    $('#mdLoading').addClass('d-none');
+                    $('#mdError').removeClass('d-none');
+                });
+        });
+    })();
+</script>
+}

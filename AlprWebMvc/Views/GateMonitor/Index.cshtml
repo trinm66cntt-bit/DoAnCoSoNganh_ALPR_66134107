@@ -158,7 +158,7 @@
                     @if (Model.LastAiResult != null && (Model.LastAiResult.TopCandidates.Any() || Model.LastAiResult.DualCandidates.Any()))
                     {
                         <div class="mb-2 small">
-                            <span class="fw-semibold">Gợi ý Levenshtein / Dual-Candidate:</span>
+                            <span class="fw-semibold">Gợi ý Levenshtein / Dual-Candidate (Alt+1/2/3):</span>
                             @foreach (var c in Model.LastAiResult.TopCandidates)
                             {
                                 <button type="button" class="btn btn-sm btn-outline-dark me-1 mb-1 btn-cand" data-plate="@c.Plate">@c.Plate (d=@c.Distance)</button>
@@ -169,7 +169,7 @@
                             }
                         </div>
                     }
-                    <form asp-action="QuickManualEdit" method="post" class="row g-2 align-items-end">
+                    <form id="frmQuickManualEdit" asp-action="QuickManualEdit" method="post" class="row g-2 align-items-end">
                         @Html.AntiForgeryToken()
                         <input type="hidden" name="maNhatKy" value="@Model.LastDbResult.MaNhatKyMoi" />
                         <input type="hidden" name="thoiGianThaoTacGiay" value="2" />
@@ -243,8 +243,39 @@
 
 @section Scripts {
 <script>
-    $(document).on('click', '.btn-cand', function () {
-        $('#txtBienSoMoi').val($(this).data('plate')).trigger('focus');
-    });
+    (function () {
+        var editStartTime = performance.now();
+        var shouldAutoFocus = @(Model.LastAiResult != null && (Model.LastAiResult.Confidence < 75m || (Model.LastDbResult?.CoCanhBao ?? 0) > 0) ? "true" : "false");
+
+        $(function () {
+            if (shouldAutoFocus) {
+                var $plateInput = $('#txtBienSoMoi');
+                if ($plateInput.length) {
+                    $plateInput.trigger('focus').trigger('select');
+                }
+            }
+        });
+
+        $(document).on('click', '.btn-cand', function () {
+            $('#txtBienSoMoi').val($(this).data('plate')).trigger('focus').trigger('select');
+        });
+
+        $(document).on('keydown', function (e) {
+            if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === '1' || e.key === '2' || e.key === '3')) {
+                var idx = parseInt(e.key, 10) - 1;
+                var $cand = $('.btn-cand').eq(idx);
+                if ($cand.length) {
+                    e.preventDefault();
+                    $('#txtBienSoMoi').val($cand.data('plate')).trigger('focus').trigger('select');
+                }
+            }
+        });
+
+        $(document).on('submit', '#frmQuickManualEdit', function () {
+            var elapsedSec = Math.round((performance.now() - editStartTime) / 1000);
+            var clamped = Math.min(255, Math.max(1, elapsedSec));
+            $(this).find('input[name="thoiGianThaoTacGiay"]').val(clamped);
+        });
+    })();
 </script>
 }

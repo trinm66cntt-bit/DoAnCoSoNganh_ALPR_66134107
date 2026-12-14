@@ -282,4 +282,64 @@ public class AlprSqlRepository
 
         return vm;
     }
+
+    public async Task<LogDetailModalDto?> GetLogDetailWithAuditAsync(long maNhatKy)
+    {
+        LogDetailModalDto? dto = null;
+        long? maLuotVaoLienKet = null;
+
+        await using var conn = new SqlConnection(_connStr);
+        await conn.OpenAsync();
+
+        await using (var cmd = new SqlCommand("NhatKyVaoRa_CT", conn) { CommandType = CommandType.StoredProcedure })
+        {
+            cmd.Parameters.AddWithValue("@MaNhatKy", maNhatKy);
+            await using var rd = await cmd.ExecuteReaderAsync();
+            if (!await rd.ReadAsync())
+            {
+                return null;
+            }
+
+            dto = new LogDetailModalDto
+            {
+                MaNhatKy = rd.GetInt64(rd.GetOrdinal("MaNhatKy")),
+                ThoiGianQuaCong = rd.GetDateTime(rd.GetOrdinal("ThoiGianQuaCong")),
+                HuongVaoRa = rd.GetByte(rd.GetOrdinal("HuongVaoRa")),
+                BienSoOCRGoc = rd.IsDBNull(rd.GetOrdinal("BienSoOCRGoc")) ? null : rd.GetString(rd.GetOrdinal("BienSoOCRGoc")),
+                BienSoHauXuLy = rd.IsDBNull(rd.GetOrdinal("BienSoHauXuLy")) ? null : rd.GetString(rd.GetOrdinal("BienSoHauXuLy")),
+                BienSoChinhThuc = rd.GetString(rd.GetOrdinal("BienSoChinhThuc")),
+                DoTinCayOCR = rd.GetDecimal(rd.GetOrdinal("DoTinCayOCR")),
+                DieuKienAnh = rd.GetByte(rd.GetOrdinal("DieuKienAnh")),
+                DoTreXuLyMs = rd.GetInt16(rd.GetOrdinal("DoTreXuLyMs")),
+                MauXeNhanDien = rd.IsDBNull(rd.GetOrdinal("MauXeNhanDien")) ? null : rd.GetString(rd.GetOrdinal("MauXeNhanDien")),
+                CoCanhBao = rd.GetByte(rd.GetOrdinal("CoCanhBao")),
+                DaSuaTay = rd.GetBoolean(rd.GetOrdinal("DaSuaTay")),
+                DuongDanAnhToanCanh = rd.IsDBNull(rd.GetOrdinal("DuongDanAnhToanCanh")) ? string.Empty : rd.GetString(rd.GetOrdinal("DuongDanAnhToanCanh")),
+                DuongDanAnhBienSo = rd.IsDBNull(rd.GetOrdinal("DuongDanAnhBienSo")) ? null : rd.GetString(rd.GetOrdinal("DuongDanAnhBienSo"))
+            };
+
+            if (!rd.IsDBNull(rd.GetOrdinal("MaLuotVaoLienKet")))
+            {
+                maLuotVaoLienKet = rd.GetInt64(rd.GetOrdinal("MaLuotVaoLienKet"));
+            }
+        }
+
+        if (maLuotVaoLienKet.HasValue)
+        {
+            await using var cmdLinked = new SqlCommand("NhatKyVaoRa_CT", conn) { CommandType = CommandType.StoredProcedure };
+            cmdLinked.Parameters.AddWithValue("@MaNhatKy", maLuotVaoLienKet.Value);
+            await using var rdLinked = await cmdLinked.ExecuteReaderAsync();
+            if (await rdLinked.ReadAsync())
+            {
+                dto.LinkedEntryTime = rdLinked.GetDateTime(rdLinked.GetOrdinal("ThoiGianQuaCong"));
+                dto.LinkedEntryFullImage = rdLinked.IsDBNull(rdLinked.GetOrdinal("DuongDanAnhToanCanh")) ? null : rdLinked.GetString(rdLinked.GetOrdinal("DuongDanAnhToanCanh"));
+                dto.LinkedEntryPlateImage = rdLinked.IsDBNull(rdLinked.GetOrdinal("DuongDanAnhBienSo")) ? null : rdLinked.GetString(rdLinked.GetOrdinal("DuongDanAnhBienSo"));
+            }
+        }
+
+        var allAudits = await GetAuditLogsAsync();
+        dto.AuditTrail = allAudits.Where(a => a.MaNhatKy == maNhatKy).ToList();
+
+        return dto;
+    }
 }
