@@ -8,24 +8,32 @@
 <div class="card shadow-sm mb-3">
     <div class="card-body">
         <form method="get" class="row g-2 align-items-end">
-            <div class="col-md-3">
+            <div class="col-md-2">
                 <label class="form-label small fw-semibold">Từ khóa biển số</label>
                 <input type="text" name="tuKhoaBienSo" value="@Model.TuKhoaBienSo" placeholder="VD: 79-N2, 59-U1..." class="form-control form-control-sm" />
             </div>
             <div class="col-md-2">
-                <label class="form-label small fw-semibold">Hướng</label>
-                <select name="huongVaoRa" class="form-select form-select-sm">
-                    <option value="">-- Tất cả --</option>
-                    <option value="1" selected="@(Model.HuongVaoRa == 1)">Lượt VÀO</option>
-                    <option value="2" selected="@(Model.HuongVaoRa == 2)">Lượt RA</option>
-                </select>
+                <label class="form-label small fw-semibold">Từ thời gian</label>
+                <input type="datetime-local" name="tuThoiGian" value="@(Model.TuThoiGian?.ToString("yyyy-MM-ddTHH:mm"))" class="form-control form-control-sm" />
             </div>
             <div class="col-md-2">
+                <label class="form-label small fw-semibold">Đến thời gian</label>
+                <input type="datetime-local" name="denThoiGian" value="@(Model.DenThoiGian?.ToString("yyyy-MM-ddTHH:mm"))" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-1">
+                <label class="form-label small fw-semibold">Hướng</label>
+                <select name="huongVaoRa" class="form-select form-select-sm">
+                    <option value="">Tất cả</option>
+                    <option value="1" selected="@(Model.HuongVaoRa == 1)">VÀO</option>
+                    <option value="2" selected="@(Model.HuongVaoRa == 2)">RA</option>
+                </select>
+            </div>
+            <div class="col-md-1">
                 <label class="form-label small fw-semibold">Nhiên liệu</label>
                 <select name="loaiNhienLieu" class="form-select form-select-sm">
-                    <option value="">-- Tất cả --</option>
-                    <option value="1" selected="@(Model.LoaiNhienLieu == 1)">Xe xăng</option>
-                    <option value="2" selected="@(Model.LoaiNhienLieu == 2)">Xe điện (EV)</option>
+                    <option value="">Tất cả</option>
+                    <option value="1" selected="@(Model.LoaiNhienLieu == 1)">Xăng</option>
+                    <option value="2" selected="@(Model.LoaiNhienLieu == 2)">Điện (EV)</option>
                 </select>
             </div>
             <div class="col-md-2">
@@ -39,21 +47,32 @@
                     <option value="4" selected="@(Model.CoCanhBao == 4)">4 - Quá hạn</option>
                 </select>
             </div>
-            <div class="col-md-3 d-flex gap-2">
+            <div class="col-md-2 d-flex gap-1">
                 <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Lọc kết quả</button>
-                <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Đặt lại</a>
+                <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Xóa lọc</a>
             </div>
             <div class="col-12 d-flex flex-wrap align-items-center justify-content-between gap-2 pt-1">
-                <div class="form-check">
-                    <input class="form-check-input" type="checkbox" id="chkTimMoLevenshtein" name="batTimMoLevenshtein" value="true" checked="@Model.BatTimMoLevenshtein" />
-                    <label class="form-check-label small" for="chkTimMoLevenshtein">
-                        Tìm mờ Levenshtein (d &lt;= 2)
-                    </label>
+                <div class="d-flex flex-wrap align-items-center gap-3">
+                    <div class="form-check mb-0">
+                        <input class="form-check-input" type="checkbox" id="chkTimMoLevenshtein" name="batTimMoLevenshtein" value="true" checked="@Model.BatTimMoLevenshtein" />
+                        <label class="form-check-label small" for="chkTimMoLevenshtein">
+                            Tìm mờ Levenshtein (d &lt;= 2)
+                        </label>
+                    </div>
+                    @if (Model.TuThoiGian.HasValue || Model.DenThoiGian.HasValue || !string.IsNullOrWhiteSpace(Model.TuKhoaBienSo) || Model.HuongVaoRa.HasValue || Model.LoaiNhienLieu.HasValue || Model.CoCanhBao.HasValue)
+                    {
+                        <span class="small text-muted">
+                            Đang áp dụng bộ lọc (IX_NhatKyVaoRa_ThoiGianQuaCong) &middot;
+                            <a asp-action="Index" class="text-decoration-none">Đặt lại mặc định</a>
+                        </span>
+                    }
                 </div>
                 @if (User.IsInRole("Admin") || User.IsInRole("SecuritySupervisor"))
                 {
                     <a asp-action="ExportCsv"
                        asp-route-tuKhoaBienSo="@Model.TuKhoaBienSo"
+                       asp-route-tuThoiGian="@(Model.TuThoiGian?.ToString("yyyy-MM-ddTHH:mm"))"
+                       asp-route-denThoiGian="@(Model.DenThoiGian?.ToString("yyyy-MM-ddTHH:mm"))"
                        asp-route-huongVaoRa="@Model.HuongVaoRa"
                        asp-route-loaiNhienLieu="@Model.LoaiNhienLieu"
                        asp-route-coCanhBao="@Model.CoCanhBao"

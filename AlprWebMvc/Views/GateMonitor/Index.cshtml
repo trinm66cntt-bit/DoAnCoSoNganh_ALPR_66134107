@@ -12,7 +12,7 @@
 }
 
 <div class="d-flex justify-content-between align-items-center mb-3">
-    <h5 class="mb-0 fw-bold">MÀN HÌNH 1: GIÁM SÁT TRỰC CỔNG &amp; NHẬN DIỆN BIỂN SỐ (BẢN SƠ BỘ MVP)</h5>
+    <h5 class="mb-0 fw-bold">MÀN HÌNH 1: GIÁM SÁT TRỰC CỔNG &amp; NHẬN DIỆN BIỂN SỐ</h5>
     <div class="d-flex gap-2 align-items-center">
         <span class="badge @(Model.AiOnline ? "bg-success" : "bg-danger")">
             Python AI (127.0.0.1:8000): @(Model.AiOnline ? "ONLINE" : "OFFLINE")
@@ -33,7 +33,7 @@
 <div class="row g-3">
     <div class="col-12 col-lg-5">
         <div class="card shadow-sm mb-3">
-            <div class="card-header bg-white fw-semibold">Thu nhận ảnh tại cổng &amp; gọi dịch vụ Python ONNX AI</div>
+            <div class="card-header bg-white fw-semibold">Thu nhận ảnh / video tại cổng &amp; gọi dịch vụ Python ONNX AI</div>
             <div class="card-body">
                 <form asp-action="RecognizeUpload" method="post" enctype="multipart/form-data">
                     @Html.AntiForgeryToken()
@@ -74,11 +74,40 @@
                             </div>
                         </div>
                     </div>
-                    <div class="input-group input-group-sm mb-2">
-                        <input type="file" name="plateImage" accept=".jpg,.jpeg,.png" class="form-control" required />
+                    <div class="input-group input-group-sm mb-1">
+                        <input type="file" name="plateImage" accept="image/*,video/mp4,video/x-msvideo,video/quicktime" class="form-control" required />
                         <button type="submit" class="btn btn-primary fw-semibold">Nhận diện &amp; Lưu SQL</button>
                     </div>
+                    <div class="form-text small mb-2">
+                        Hỗ trợ ảnh tĩnh (<code>.jpg, .png</code>) và luồng video cổng (<code>.mp4, .avi, .mov</code> - lấy mẫu ~3 FPS, gộp phiên Cooldown 7s).
+                    </div>
                 </form>
+
+                @if (Model.IsVideoUpload)
+                {
+                    <div class="alert alert-info py-2 px-2 small mb-2">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-1">
+                            <span>
+                                <strong>Tóm tắt Video Cooldown:</strong>
+                                Lấy mẫu <strong>@Model.VideoSampledFrames/@Model.VideoTotalFrames</strong> khung (~3 FPS)
+                                &rarr; Phát hiện <strong>@Model.VideoDetectedFrames</strong> khung
+                                &rarr; Gộp còn <span class="badge bg-primary">@Model.VideoDeduplicatedTurns lượt xe</span>
+                            </span>
+                            <span class="badge bg-secondary">Tổng trễ: @Model.VideoLatencyMs ms</span>
+                        </div>
+                        @if (Model.VideoTurnResults.Count > 1)
+                        {
+                            <div class="mt-1 pt-1 border-top border-info-subtle">
+                                @foreach (var turn in Model.VideoTurnResults)
+                                {
+                                    <span class="badge bg-white text-dark border me-1">
+                                        #@turn.DbEvent.MaNhatKyMoi: @turn.DbEvent.BienSoChinhThuc (@turn.AiEvent.FrameHits khung, @turn.AiEvent.Confidence%)
+                                    </span>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
 
                 @if (!string.IsNullOrEmpty(Model.SavedFullImageUrl))
                 {

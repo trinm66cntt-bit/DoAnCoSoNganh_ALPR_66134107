@@ -1,4 +1,4 @@
-﻿@model OcrBenchmarkPageViewModel
+@model OcrBenchmarkPageViewModel
 @functions {
     static string Mask(string? p, bool on)
     {
@@ -17,7 +17,7 @@
         <span class="badge @(Model.AiOnline ? "bg-success" : "bg-danger")">Python AI: @(Model.AiOnline ? "Online" : "Offline")</span>
         <div class="form-check"><input class="form-check-input" type="checkbox" id="enablePreprocess" name="enablePreprocess" value="true" @(Model.EnablePreprocess ? "checked" : "") /><label class="form-check-label" for="enablePreprocess">Tiền xử lý ảnh</label></div>
         <div class="form-check"><input class="form-check-input" type="checkbox" id="enableFsm" name="enableFsm" value="true" @(Model.EnableFsm ? "checked" : "") /><label class="form-check-label" for="enableFsm">Hậu xử lý FSM (TT58/TT24)</label></div>
-        <div class="form-check"><input class="form-check-input" type="checkbox" id="maskPlates" name="maskPlates" value="true" @(Model.MaskPlates ? "checked" : "") /><label class="form-check-label" for="maskPlates">Che số giữa biển (CLO4 riêng tư)</label></div>
+        <div class="form-check"><input class="form-check-input" type="checkbox" id="maskPlates" name="maskPlates" value="true" @(Model.MaskPlates ? "checked" : "") /><label class="form-check-label" for="maskPlates">Che số giữa biển (bảo mật riêng tư)</label></div>
         <button type="submit" class="btn btn-primary" onclick="this.innerText='Đang chạy...';">Chạy kiểm thử 15 ảnh mẫu (Python AI)</button>
     </form>
 </div></div>
@@ -50,7 +50,7 @@
     <tbody>
     @foreach (var s in Model.OcrStats)
     {
-        <tr><td>@s.DieuKienAnh</td><td>@s.MoTaDieuKienAnh</td><td>@s.TongSoMau</td><td>@s.TyLeChinhXacOCRGoc.ToString("0.##")</td>
+        <tr><td>@s.DieuKienAnh</td><td>@(s.DieuKienAnh == 2 ? "2. Ban đêm / Thiếu sáng (Gamma LUT 256)" : s.MoTaDieuKienAnh)</td><td>@s.TongSoMau</td><td>@s.TyLeChinhXacOCRGoc.ToString("0.##")</td>
             <td class="fw-semibold text-success">@s.TyLeChinhXacSauHauXuLy.ToString("0.##")</td><td>@s.SoCaPhaiSuaTay</td><td>@s.DoTinCayTrungBinh.ToString("0.##")</td><td>@s.DoTreTrungBinhMs ms</td></tr>
     }
     @if (Model.OcrStats.Count == 0) { <tr><td colspan="8" class="text-center text-muted py-3">Chưa có dữ liệu.</td></tr> }

@@ -30,6 +30,7 @@ models/weights/
 datasets/sample_vn_plates/*
 !datasets/sample_vn_plates/.gitkeep
 datasets/raw_private/
+datasets/bo_anh_test_4_dieu_kien/
 
 # Tai lieu tham khao lon khong thuoc ma nguon
 GiaoTrinhTuHocChiTietALPRFull.pdf

@@ -20,6 +20,8 @@ public class NhatKyVaoRasController : Controller
     [HttpGet]
     public async Task<IActionResult> Index(
         string? tuKhoaBienSo,
+        DateTime? tuThoiGian,
+        DateTime? denThoiGian,
         byte? huongVaoRa,
         byte? loaiNhienLieu,
         byte? coCanhBao,
@@ -30,6 +32,8 @@ public class NhatKyVaoRasController : Controller
         var vm = new LogSearchPageViewModel
         {
             TuKhoaBienSo = tuKhoaBienSo,
+            TuThoiGian = tuThoiGian,
+            DenThoiGian = denThoiGian,
             HuongVaoRa = huongVaoRa,
             LoaiNhienLieu = loaiNhienLieu,
             CoCanhBao = coCanhBao,
@@ -39,7 +43,7 @@ public class NhatKyVaoRasController : Controller
             Areas = await _repo.GetAreasAsync(),
             Logs = await _repo.SearchLogsAsync(
                 tuKhoaBienSo, huongVaoRa, loaiNhienLieu, coCanhBao, maKhuVuc,
-                batTimMoLevenshtein, nguongKhoangCach)
+                batTimMoLevenshtein, nguongKhoangCach, tuThoiGian, denThoiGian)
         };
         return View(vm);
     }
@@ -48,6 +52,8 @@ public class NhatKyVaoRasController : Controller
     [Authorize(Roles = "Admin,SecuritySupervisor")]
     public async Task<IActionResult> ExportCsv(
         string? tuKhoaBienSo,
+        DateTime? tuThoiGian,
+        DateTime? denThoiGian,
         byte? huongVaoRa,
         byte? loaiNhienLieu,
         byte? coCanhBao,
@@ -57,7 +63,7 @@ public class NhatKyVaoRasController : Controller
     {
         var logs = await _repo.SearchLogsAsync(
             tuKhoaBienSo, huongVaoRa, loaiNhienLieu, coCanhBao, maKhuVuc,
-            batTimMoLevenshtein, nguongKhoangCach);
+            batTimMoLevenshtein, nguongKhoangCach, tuThoiGian, denThoiGian);
 
         var sb = new StringBuilder();
         sb.AppendLine("Mã nhật ký,Thời gian qua cổng,Cổng kiểm soát,Khu vực,Hướng,OCR gốc,Sau FSM,Biển số chính thức,Khoảng cách Levenshtein,Độ tin cậy (%),Độ trễ (ms),Loại phương tiện,Nhiên liệu,Màu xe,Nhân viên trực,Đã sửa tay,Mã cảnh báo");

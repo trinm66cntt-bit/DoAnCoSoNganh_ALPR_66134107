@@ -1,15 +1,95 @@
+import os
 import sys
+import tempfile
 from pathlib import Path
+from typing import List, Tuple
+import cv2
 import numpy as np
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from alpr_ai_service.app.interfaces.alpr_interfaces import IPlateDetector, IPlateOcrEngine
 from alpr_ai_service.app.core.detector import YoloOnnxPlateDetector
+from alpr_ai_service.app.core.pipeline import AlprGatePipeline
 from alpr_ai_service.app.core.postprocessor import VnPlateFsmPostProcessor
 from alpr_ai_service.app.core.ring_buffer import FrameRingBuffer
 from alpr_ai_service.app.core.session_filter import PlateSessionCooldownFilter
+
+
+class _StubVideoDetector(IPlateDetector):
+    def __init__(self, state: dict) -> None:
+        self._state = state
+
+    def detect_plates(self, image: np.ndarray) -> List[dict]:
+        idx = self._state["sampled_idx"]
+        self._state["current_idx"] = idx
+        self._state["sampled_idx"] = idx + 1
+        return [
+            {
+                "bbox": [40, 40, 180, 120],
+                "det_conf": 0.96,
+                "aspect_ratio": 1.4,
+                "vehicle_type_code": "LP01",
+                "dominant_color": "Tr\u1eafng",
+            }
+        ]
+
+
+class _StubVideoOcr(IPlateOcrEngine):
+    def __init__(self, state: dict, readings: List[Tuple[str, float]]) -> None:
+        self._state = state
+        self._readings = readings
+
+    def recognize_plate(self, crop: np.ndarray) -> Tuple[str, float]:
+        idx = min(self._state["current_idx"], len(self._readings) - 1)
+        return self._readings[idx]
+
+
+def _run_synthetic_video_dedup_test() -> None:
+    # 6 sampled frames at 3 FPS from a 30-frame 15-FPS clip in %TEMP%:
+    # Frames 0,5,10 -> Vehicle 1 (with 1-char OCR noise merged via Levenshtein <= 1, keeping 97.8% best read)
+    # Frames 15,20,25 -> Vehicle 2 (with B/S OCR confusion repaired by TT24 FSM, keeping 98.6% best read)
+    readings = [
+        ("79N266139", 84.0),
+        ("79N266134", 97.8),
+        ("79N266134", 93.5),
+        ("79AA12B4S", 91.0),
+        ("79AA12845", 98.6),
+        ("79AA12845", 95.0),
+    ]
+    tmp_fd, tmp_mp4 = tempfile.mkstemp(prefix="alpr_ut_vid_", suffix=".mp4")
+    os.close(tmp_fd)
+    try:
+        fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+        writer = cv2.VideoWriter(tmp_mp4, fourcc, 15.0, (240, 160))
+        assert writer.isOpened(), "cv2.VideoWriter failed to open synthetic .mp4 in %TEMP%"
+        for i in range(30):
+            frame = np.full((160, 240, 3), 210, dtype=np.uint8)
+            cv2.rectangle(frame, (40, 40), (180, 120), (25, 25, 25), 2)
+            cv2.putText(frame, f"F{i:02d}", (60, 90), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (10, 10, 10), 2)
+            writer.write(frame)
+        writer.release()
+
+        state = {"sampled_idx": 0, "current_idx": 0}
+        pipe = AlprGatePipeline(
+            detector=_StubVideoDetector(state),
+            ocr_engine=_StubVideoOcr(state, readings),
+            cooldown_sec=7.0,
+        )
+        res = pipe.process_video(tmp_mp4, sample_fps=3.0, enable_preprocess=True, enable_fsm=True, include_images=True)
+        assert res["total_video_frames"] == 30
+        assert res["sampled_frames"] == 6
+        assert res["detected_frames"] == 6
+        assert res["deduplicated_count"] == 2
+        assert res["events"][0]["final_plate"] == "79-N2 661.34" and abs(res["events"][0]["confidence"] - 97.8) < 1e-3
+        assert res["events"][1]["final_plate"] == "79-AA 128.45" and abs(res["events"][1]["confidence"] - 98.6) < 1e-3
+        assert res["events"][0]["frame_hits"] == 3 and res["events"][1]["frame_hits"] == 3
+        assert bool(res["best_annotated_image_base64"]) and bool(res["best_crop_image_base64"])
+    finally:
+        if os.path.exists(tmp_mp4):
+            os.unlink(tmp_mp4)
 
 
 def run_all_tests() -> None:
@@ -63,7 +143,10 @@ def run_all_tests() -> None:
     flushed = filt.flush_ready_sessions(now_ts=120.0)
     assert len(flushed) == 1
 
-    print("ALL_UNIT_TESTS_PASSED: FSM(9/9) + Levenshtein + IoU/NMS + RingBuffer + CooldownFilter")
+    # 6. Multi-frame synthetic video pipeline & session deduplication test
+    _run_synthetic_video_dedup_test()
+
+    print("ALL_UNIT_TESTS_PASSED: FSM(9/9) + Levenshtein + IoU/NMS + RingBuffer + CooldownFilter + VideoDedup")
 
 
 if __name__ == "__main__":

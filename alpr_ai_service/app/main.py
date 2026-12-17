@@ -1,5 +1,6 @@
 import json
 import os
+import tempfile
 from pathlib import Path
 from typing import List, Optional
 import cv2
@@ -9,7 +10,13 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from alpr_ai_service.app.core.pipeline import AlprGatePipeline
 from alpr_ai_service.app.core.postprocessor import VnPlateFsmPostProcessor
-from alpr_ai_service.app.schemas import BenchmarkItem, BenchmarkResponse, HealthResponse, RecognizeResponse
+from alpr_ai_service.app.schemas import (
+    BenchmarkItem,
+    BenchmarkResponse,
+    HealthResponse,
+    RecognizeResponse,
+    VideoRecognizeResponse,
+)
 
 app = FastAPI(
     title="ALPR Gate AI Service - NTU",
@@ -73,6 +80,61 @@ async def recognize(
         include_images=True,
     )
     return RecognizeResponse(**res)
+
+
+@app.post("/api/v1/recognize-video", response_model=VideoRecognizeResponse)
+async def recognize_video(
+    file: UploadFile = File(...),
+    gate_code: str = Form("CONG01"),
+    direction: int = Form(1),
+    sample_fps: float = Form(3.0),
+    enable_preprocess: bool = Form(True),
+    enable_fsm: bool = Form(True),
+    active_plates_json: str = Form("[]"),
+) -> VideoRecognizeResponse:
+    raw_bytes = await file.read()
+    if not raw_bytes:
+        raise HTTPException(status_code=400, detail="Empty uploaded video file")
+
+    orig_name = (file.filename or "upload.mp4").strip()
+    ext = Path(orig_name).suffix.lower()
+    allowed_exts = {".mp4", ".avi", ".mov"}
+    ctype = (file.content_type or "").lower()
+    if ext not in allowed_exts and not ctype.startswith("video/"):
+        raise HTTPException(status_code=400, detail="Unsupported video format (expected .mp4, .avi, or .mov)")
+    if ext not in allowed_exts:
+        ext = ".mp4"
+
+    try:
+        active_plates: List[str] = json.loads(active_plates_json) if active_plates_json else []
+        if not isinstance(active_plates, list):
+            active_plates = []
+    except Exception:
+        active_plates = []
+
+    tmp_path: Optional[str] = None
+    try:
+        with tempfile.NamedTemporaryFile(prefix="alpr_vid_", suffix=ext, delete=False) as tf:
+            tf.write(raw_bytes)
+            tmp_path = tf.name
+
+        res = get_pipeline().process_video(
+            tmp_path,
+            sample_fps=sample_fps,
+            enable_preprocess=enable_preprocess,
+            enable_fsm=enable_fsm,
+            active_plates=active_plates,
+            include_images=True,
+        )
+        return VideoRecognizeResponse(**res)
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve)) from ve
+    finally:
+        if tmp_path and os.path.exists(tmp_path):
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
 
 
 @app.post("/api/v1/benchmark", response_model=BenchmarkResponse)

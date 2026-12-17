@@ -1,6 +1,8 @@
-import sys
 from pathlib import Path
+import sys
 import cv2
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
@@ -38,8 +40,16 @@ def main() -> None:
             bar_y2 = y2
             cv2.rectangle(vis, (x1, bar_y1), (x2, bar_y2), (20, 20, 20), -1)
             cv2.rectangle(vis, (x1, y1), (x2, y2), (0, 200, 0), 3)
-            tag = f"[MASKED CLO4] {res['vehicle_type_code']} | Conf:{res['confidence']:.1f}% | {res['latency_ms']}ms"
-            cv2.putText(vis, tag, (max(8, x1), max(28, y1 - 10)), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 220, 0), 2, cv2.LINE_AA)
+            tag = f"[ĐÃ CHE BIỂN SỐ] {res['vehicle_type_code']} | Conf:{res['confidence']:.1f}% | {res['latency_ms']}ms"
+            pil_im = Image.fromarray(cv2.cvtColor(vis, cv2.COLOR_BGR2RGB))
+            draw = ImageDraw.Draw(pil_im)
+            font_p = Path(r"C:\Windows\Fonts\segoeuib.ttf")
+            fnt = ImageFont.truetype(str(font_p), 16) if font_p.is_file() else ImageFont.load_default()
+            tx, ty = max(8, x1), max(6, y1 - 28)
+            bbox_t = draw.textbbox((tx, ty), tag, font=fnt)
+            draw.rectangle((bbox_t[0] - 5, bbox_t[1] - 3, bbox_t[2] + 5, bbox_t[3] + 3), fill=(24, 24, 24))
+            draw.text((tx, ty), tag, font=fnt, fill=(90, 235, 90))
+            vis = cv2.cvtColor(np.array(pil_im), cv2.COLOR_RGB2BGR)
 
         out_path = out_dir / f"masked_{idx:02d}.jpg"
         cv2.imwrite(str(out_path), vis, [int(cv2.IMWRITE_JPEG_QUALITY), 88])

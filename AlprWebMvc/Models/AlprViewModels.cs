@@ -59,6 +59,51 @@ public class AiRecognizeResponse
     public string? AnnotatedImageBase64 { get; set; }
 }
 
+public class AiVideoEventItem : AiRecognizeResponse
+{
+    [JsonPropertyName("frame_hits")]
+    public int FrameHits { get; set; } = 1;
+
+    [JsonPropertyName("first_seen_sec")]
+    public decimal FirstSeenSec { get; set; }
+
+    [JsonPropertyName("last_seen_sec")]
+    public decimal LastSeenSec { get; set; }
+}
+
+public class AiVideoRecognizeResponse
+{
+    [JsonPropertyName("total_video_frames")]
+    public int TotalVideoFrames { get; set; }
+
+    [JsonPropertyName("sampled_frames")]
+    public int SampledFrames { get; set; }
+
+    [JsonPropertyName("detected_frames")]
+    public int DetectedFrames { get; set; }
+
+    [JsonPropertyName("deduplicated_count")]
+    public int DeduplicatedCount { get; set; }
+
+    [JsonPropertyName("sample_fps")]
+    public decimal SampleFps { get; set; } = 3.0m;
+
+    [JsonPropertyName("cooldown_sec")]
+    public decimal CooldownSec { get; set; } = 7.0m;
+
+    [JsonPropertyName("latency_ms")]
+    public int LatencyMs { get; set; }
+
+    [JsonPropertyName("events")]
+    public List<AiVideoEventItem> Events { get; set; } = new();
+
+    [JsonPropertyName("best_annotated_image_base64")]
+    public string? BestAnnotatedImageBase64 { get; set; }
+
+    [JsonPropertyName("best_crop_image_base64")]
+    public string? BestCropImageBase64 { get; set; }
+}
+
 public class GateOption
 {
     public string MaCong { get; set; } = string.Empty;
@@ -168,6 +213,13 @@ public class GateMonitorPageViewModel
     public GateEventResult? LastDbResult { get; set; }
     public string? SavedFullImageUrl { get; set; }
     public string? SavedCropImageUrl { get; set; }
+    public bool IsVideoUpload { get; set; }
+    public int VideoTotalFrames { get; set; }
+    public int VideoSampledFrames { get; set; }
+    public int VideoDetectedFrames { get; set; }
+    public int VideoDeduplicatedTurns { get; set; }
+    public int VideoLatencyMs { get; set; }
+    public List<(AiVideoEventItem AiEvent, GateEventResult DbEvent)> VideoTurnResults { get; set; } = new();
     public string? ErrorMessage { get; set; }
     public string? StatusMessage { get; set; }
 }
@@ -175,6 +227,8 @@ public class GateMonitorPageViewModel
 public class LogSearchPageViewModel
 {
     public string? TuKhoaBienSo { get; set; }
+    public DateTime? TuThoiGian { get; set; }
+    public DateTime? DenThoiGian { get; set; }
     public byte? HuongVaoRa { get; set; }
     public byte? LoaiNhienLieu { get; set; }
     public byte? CoCanhBao { get; set; }

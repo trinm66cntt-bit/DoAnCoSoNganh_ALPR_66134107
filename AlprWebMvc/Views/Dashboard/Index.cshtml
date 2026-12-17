@@ -1,4 +1,4 @@
-﻿@using System.Text.Json
+@using System.Text.Json
 @model DashboardPageViewModel
 @{
     ViewData["Title"] = "Dashboard & PCCC";
@@ -7,7 +7,7 @@
     var warnCount = Model.Overstays.Count + Model.Abnormals.Count;
 }
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
-    <h5 class="fw-bold mb-0">Dashboard vận hành &amp; An toàn PCCC — @Model.Ngay.ToString("dd/MM/yyyy")
+    <h5 class="fw-bold mb-0">Dashboard vận hành &amp; An toàn PCCC - @Model.Ngay.ToString("dd/MM/yyyy")
         @if (Model.LaNgayMau) { <span class="badge bg-info text-dark">Ngày mẫu</span> }</h5>
     <form method="get" asp-action="Index" class="d-flex flex-wrap gap-2 align-items-center">
         <input type="date" name="ngay" class="form-control form-control-sm w-auto" value="@Model.Ngay.ToString("yyyy-MM-dd")" />
@@ -47,7 +47,7 @@
     var cls = pct >= 95 ? "bg-danger" : pct >= 80 ? "bg-warning" : "bg-success";
     <div class="mb-3">
         <div class="d-flex justify-content-between small">
-            <span class="fw-semibold">@a.TenKhuVuc (@a.MaKhuVuc) — @a.SoChoDangChiem/@a.SucChuaQuyDoi chỗ</span>
+            <span class="fw-semibold">@a.TenKhuVuc (@a.MaKhuVuc): @a.SoChoDangChiem/@a.SucChuaQuyDoi chỗ</span>
             <span>EV @a.SoXeDienDangDo/@a.GioiHanXeDienPCCC · @a.TrangThaiAnToanPCCC</span>
         </div>
         <div class="d-flex align-items-center gap-2"><div class="progress flex-grow-1" role="progressbar" aria-valuenow="@pct.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar @cls" style="width:@(Math.Min(100, pct).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></div></div><span class="small fw-semibold text-muted" style="min-width:44px;text-align:right;">@pct.ToString("0.#")%</span></div>

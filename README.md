@@ -1,25 +1,75 @@
 # Hệ thống Nhận diện Biển số xe Ra/Vào Cổng (ALPR)
 
-- **Học phần:** Đồ án Cơ sở ngành Công nghệ Thông tin — Trường Đại học Nha Trang (NTU)
-- **Sinh viên thực hiện:** Nguyễn Minh Trí (MSSV: 66134107 — Lớp: 66.CNTT-3)
+- **Học phần:** Đồ án Cơ sở ngành Công nghệ Thông tin - Trường Đại học Nha Trang (NTU)
+- **Sinh viên thực hiện:** Nguyễn Minh Trí (MSSV: 66134107 - Lớp: 66.CNTT-3)
 - **Giảng viên hướng dẫn:** ThS. Trần Viết Thi
 - **Kho mã nguồn công khai:** https://github.com/trinm66cntt-bit/DoAnCoSoNganh_ALPR_66134107
-- **Kiến trúc:** ASP.NET Core MVC (`AlprWebMvc/`, .NET 10 + EF Core 10 `AppDbContext`) + MS SQL Server (`DB_NhanDienBienSo.sql`, 8 bảng 3NF, 4 chỉ mục B-Tree, 3 Triggers, 47 SP/UDF) + Python 3.11 AI Service (`alpr_ai_service/`, OOP 6 giao diện ABC + ONNX Runtime CPU + FSM TT58/TT24 + Levenshtein DP).
+- **Kiến trúc tổng thể:** ASP.NET Core MVC (`AlprWebMvc/`, `.NET 10` + Entity Framework Core 10 `AppDbContext`) + MS SQL Server (`DB_NhanDienBienSo.sql`, 8 bảng 3NF/BCNF, 4 chỉ mục B-Tree, 3 Triggers, 47 SP + 3 UDF) + Python 3.11 AI Service (`alpr_ai_service/`, OOP 6 giao diện `ABC` + ONNX Runtime CPU + FSM TT58/TT24 + Levenshtein DP).
 
-## Các phân hệ đã hoàn thiện & kiểm thử E2E
-- **Cơ sở dữ liệu (`DB_NhanDienBienSo.sql`):** 8 bảng đạt chuẩn 3NF, 4 Composite/Filtered B-Tree Index (`O(log D)`), 3 Triggers liên bảng, phân quyền vai trò và 47 Stored Procedures / UDF (gồm hàm T-SQL `dbo.fn_TinhKhoangCachLevenshtein`).
-- **Dịch vụ nhận diện (`alpr_ai_service/`):** FastAPI + ONNX CPU (`yolo-v9-t-384` + `fast-alpr` `cct-xs-v2`, ~29.6–42.9 ms/ảnh), kiến trúc OOP 6 giao diện ABC, tiền xử lý ảnh, FSM luật biển VN (TT58/2020 & TT24/2023) và Levenshtein DP; PASS 9/9 unit tests; đạt **15/15 (100%, CER 0.00%)** trên 15 ảnh công khai gốc và đã chạy thực nghiệm đối chứng **60 lượt Ablation (4 điều kiện × 4 cấu hình)**.
+## 1. Các phân hệ đã hoàn thiện & kiểm thử E2E
+
+- **Cơ sở dữ liệu (`DB_NhanDienBienSo.sql`):** 8 bảng đạt chuẩn 3NF và BCNF, 4 Composite/Filtered B-Tree Index (`O(log D)`), 3 Triggers liên bảng, phân quyền RBAC (`Role_QuanTriVien`, `Role_NhanVienTrucCong`) và 47 Stored Procedures + 3 UDF (gồm hàm T-SQL `dbo.fn_TinhKhoangCachLevenshtein`).
+- **Dịch vụ nhận diện (`alpr_ai_service/`):** FastAPI + ONNX CPU (`yolo-v9-t-384` + `fast-alpr` `cct-xs-v2`, độ trễ trung bình 29.6 - 52.0 ms/ảnh), kiến trúc OOP 6 giao diện `ABC` vận hành đầy đủ trong cả luồng ảnh tĩnh (`POST /api/v1/recognize`) lẫn luồng video cổng lấy mẫu ~3 FPS qua `FrameRingBuffer` và gộp trùng phiên xe `PlateSessionCooldownFilter` (`POST /api/v1/recognize-video`).
 - **Ứng dụng Web (`AlprWebMvc/`):**
-  - Tầng dữ liệu chuẩn hóa **EF Core 10 (`AppDbContext` + `FromSqlRaw` / `ExecuteSqlRawAsync`)** cho toàn bộ 6 danh mục CRUD, đăng nhập và Audit Log (giữ `SqlDataReader` cho các SP đa tập kết quả và thống kê phức hợp).
+  - Truy cập dữ liệu lai giữa **EF Core 10 (`AppDbContext` + `FromSqlRaw` / `ExecuteSqlRawAsync`)** cho 6 danh mục CRUD, đăng nhập, lịch sử sửa tay và `SqlDataReader` cho giao dịch cổng đa bảng.
   - Xác thực **Cookie + SHA-256** và phân quyền **RBAC** (`Admin`, `Guard`, `SecuritySupervisor`).
-  - **4 màn hình trọng tâm:** Trực cổng `/GateMonitor` (phím tắt `Alt+1..3`, đo giây sửa tay thật), Tra cứu `/NhatKyVaoRas` (Modal Chi tiết/Audit Log, Tìm mờ Levenshtein `d <= 2`, Xuất CSV UTF-8 theo quyền), `/Dashboard` (Chart.js 24h quá tải, ngưỡng PCCC xe điện, xe quá hạn/bất thường) và `/OcrBenchmark` (chạy live 15 ảnh mẫu có bật/tắt Tiền xử lý & FSM, mặc định che ký tự theo CLO4).
-  - **Đủ 6/6 danh mục CRUD chuẩn SP SOT355:** `PhuongTienDangKys`, `DanhSachDens`, `LoaiPhuongTiens`, `KhuVucBaiXes`, `CongKiemSoats`, `NhanViens`.
+  - **4 màn hình nghiệp vụ chính:**
+    1. Trực cổng `/GateMonitor`: tiếp nhận cả ảnh tĩnh (`.jpg, .png`) và video luồng cổng (`.mp4, .avi, .mov`), hiển thị huy hiệu tóm tắt gộp phiên Video Cooldown, đối sánh Vào/Ra 3 lớp (`sp_GhiNhanVaDoiSanhVaoRa`), gợi ý sửa nhanh phím tắt `Alt+1..3` và đo giây thao tác thật.
+    2. Tra cứu nhật ký `/NhatKyVaoRas`: lọc theo biển số, khoảng thời gian `Từ thời gian` - `Đến thời gian` (khai thác chỉ mục `IX_NhatKyVaoRa_ThoiGianQuaCong` trong `sp_TraCuuNhatKyDaNang`), hướng, nhiên liệu, mức cảnh báo, tìm mờ Levenshtein (`d <= 2`), xem hộp thoại đối chiếu ảnh + vết sửa tay và xuất CSV UTF-8.
+    3. Bảng điều khiển vận hành & PCCC `/Dashboard`, `/ThongKe`: biểu đồ Chart.js cục bộ 24 giờ, cảnh báo trần xe điện PCCC theo khu vực và danh sách xe quá hạn (> 24h).
+    4. Thực nghiệm OCR `/OcrBenchmark`: đo trực tuyến 15 ảnh mẫu có công tắc bật/tắt Tiền xử lý & FSM, mặc định che ký tự định danh theo CLO4.
+  - **Đủ 6/6 danh mục CRUD chuẩn Stored Procedure:** `PhuongTienDangKys`, `DanhSachDens`, `LoaiPhuongTiens`, `KhuVucBaiXes`, `CongKiemSoats`, `NhanViens`.
 
-## Chạy nhanh trên Windows
+## 2. Hướng dẫn cài đặt, khởi chạy và sử dụng hệ thống (CLO3)
 
-    .\scripts\start_demo.ps1
+### 2.1. Yêu cầu môi trường
+- Hệ điều hành Windows 10/11 (64-bit), PowerShell 5.1.
+- Microsoft SQL Server 2022/2025 (`localhost`, bật `TrustServerCertificate=True`) và công cụ `sqlcmd` hoặc SSMS.
+- `.NET 10 SDK` và môi trường ảo Python `3.11` tại `.\.venv\Scripts\python.exe`.
 
-Mở trình duyệt tại `http://127.0.0.1:5000` (tài khoản mẫu: `minhtri_admin / 123456`, `baove_ca1 / 12345678`, `an_ninh_pccc / 123456789`).
+### 2.2. Bước 1 - Khởi tạo Cơ sở dữ liệu MS SQL Server
+Mở PowerShell tại thư mục gốc dự án và nạp kịch bản tạo CSDL `DB_NhanDienBienSo` kèm dữ liệu mẫu:
 
-## Quyền riêng tư (CLO4)
-Toàn bộ ảnh minh họa và bảng số liệu công khai trong `reports/` đều đã làm mờ và che biển số xe thật. Tập ảnh gốc (`datasets/`), file nhãn chuẩn và trọng số model nặng (`.onnx`, `.pt`) được loại trừ khỏi Git qua `.gitignore`.
+    sqlcmd -S localhost -C -i .\DB_NhanDienBienSo.sql
+
+*(Hoặc mở tệp `DB_NhanDienBienSo.sql` trên SQL Server Management Studio và nhấn `F5` thực thi).*
+
+### 2.3. Bước 2 - Khởi chạy hệ thống (Tự động 1 lệnh hoặc Từng dịch vụ)
+- **Cách 1 (Khuyên dùng - Khởi chạy tự động cả 2 dịch vụ):**
+
+      .\scripts\start_demo.ps1
+
+- **Cách 2 (Khởi chạy từng cửa sổ PowerShell riêng để theo dõi log):**
+  - Cửa sổ 1 - Dịch vụ Python 3.11 ONNX AI tại `http://127.0.0.1:8000`:
+
+        $env:PYTHONIOENCODING='utf-8'; .\.venv\Scripts\python.exe -m uvicorn alpr_ai_service.app.main:app --host 127.0.0.1 --port 8000
+
+    Kiểm tra trạng thái sẵn sàng tại `http://127.0.0.1:8000/health`.
+  - Cửa sổ 2 - Ứng dụng Web ASP.NET Core MVC `.NET 10` tại `http://127.0.0.1:5000`:
+
+        dotnet run --project .\AlprWebMvc\AlprWebMvc.csproj --urls http://127.0.0.1:5000
+
+### 2.4. Bước 3 - Đăng nhập theo vai trò phân quyền RBAC
+Truy cập `http://127.0.0.1:5000/Account/Login` và sử dụng một trong ba tài khoản mẫu:
+- Quản trị viên (`Admin`): `minhtri_admin` / `123456` (toàn quyền hệ thống và quản trị nhân sự).
+- Giám sát an ninh & PCCC (`SecuritySupervisor`): `an_ninh_pccc` / `123456789` (trực cổng, tra cứu, hậu kiểm, xuất CSV, thống kê PCCC, thực nghiệm OCR và 5 danh mục).
+- Bảo vệ trực cổng (`Guard`): `baove_ca1` / `12345678` (chỉ vận hành `/GateMonitor` và tra cứu `/NhatKyVaoRas`).
+
+### 2.5. Bước 4 - Quy trình vận hành thực tế trên giao diện Web
+1. **Nhận diện ảnh tĩnh hoặc tệp video tại cổng (`/GateMonitor`):**
+   - Chọn làn cổng (`CONG01..CONG05`), hướng (`1 - Lượt VÀO` hoặc `2 - Lượt RA`), nguồn động lực (`Xe xăng` / `Xe điện EV`) và công tắc `Tiền xử lý`, `FSM biển VN`.
+   - Chọn tệp ảnh (`.jpg, .png`) hoặc đoạn video cổng (`.mp4, .avi, .mov`, ví dụ `datasets\bo_anh_test_4_dieu_kien\demo_gate_clip.mp4`) rồi nhấn **Nhận diện & Lưu SQL**.
+   - Với tệp video, hệ thống tự động lấy mẫu ~3 FPS qua `FrameRingBuffer`, gom các khung hình trùng xe trong cửa sổ 7 giây bằng `PlateSessionCooldownFilter`, ghi từng lượt xe đã gộp qua `sp_GhiNhanVaDoiSanhVaoRa` và hiển thị huy hiệu tóm tắt số khung lấy mẫu sang số lượt xe thực tế.
+2. **Sửa biển số thủ công nhanh & Hậu kiểm vết kiểm toán (`Alt+1..3` -> `LichSuSuaBienSo`):**
+   - Khi gặp ca biển số bám bùn, che khuất hoặc cảnh báo lệch lượt, nhấn phím tắt `Alt+1`, `Alt+2`, `Alt+3` để chọn ứng viên gợi ý Levenshtein hoặc nhập biển số đúng kèm lý do rồi nhấn `Enter` (**Lưu sửa tay**).
+   - Thủ tục `sp_SuaBienSoThuCong` và Trigger `trg_DongBoSuaBienSoThuCong` tự động cập nhật `BienSoChinhThuc`, bật cờ `DaSuaTay = 1`, lưu số giây thao tác thật và khóa vết kiểm toán bất biến (đối chiếu tại `/NhatKyVaoRas/AuditLog`).
+3. **Tra cứu nhật ký theo biển số và khoảng thời gian (`/NhatKyVaoRas`):**
+   - Nhập từ khóa biển số (kết hợp tích chọn **Tìm mờ Levenshtein `d <= 2`** nếu chỉ nhớ gần đúng), chọn mốc **Từ thời gian** và **Đến thời gian**, hướng hoặc mã cảnh báo rồi nhấn **Lọc kết quả** (nhấn **Xóa lọc** để đặt lại toàn bộ).
+   - Nhấn **Chi tiết** trên từng dòng để mở hộp thoại xem song song ảnh lúc vào - ảnh hiện tại cùng lịch sử sửa tay, hoặc nhấn **Xuất CSV** để tải báo cáo UTF-8 theo bộ lọc đang chọn.
+4. **Tái tạo bộ ảnh kiểm thử 04 điều kiện và chạy thực nghiệm (`/OcrBenchmark`):**
+   - Chạy `.\.venv\Scripts\python.exe scripts\prepare_4cond_testset.py` để tạo bộ 60 ảnh kiểm thử cục bộ thuộc 4 thư mục (`01_BanNgay`, `02_BanDem`, `03_BienNghieng`, `04_BienBan_CheKhuat`), tệp `ground_truth.csv` và `demo_gate_clip.mp4` trong `datasets/bo_anh_test_4_dieu_kien/`.
+   - Mở `/OcrBenchmark` để đo trực tuyến độ chính xác và độ trễ trung bình khi bật/tắt Tiền xử lý và Hậu xử lý FSM.
+
+## 3. Quyền riêng tư dữ liệu (CLO4)
+
+Toàn bộ ảnh chụp giao diện và bảng số liệu công khai trong `reports/` đều đã được làm mờ và che dải ký tự định danh (ví dụ `79-N2 ***34`). Tập ảnh/video kiểm thử gốc trong `datasets/`, tệp nhãn chuẩn `ground_truth.csv` và trọng số mô hình (`.onnx`, `.pt`) được loại trừ khỏi kho Git công khai qua `.gitignore`.

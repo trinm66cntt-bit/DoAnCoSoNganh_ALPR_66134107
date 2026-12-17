@@ -24,7 +24,7 @@
                 @foreach (var s in Model.OcrStats)
                 {
                     <tr>
-                        <td>@s.MoTaDieuKienAnh</td>
+                        <td>@(s.DieuKienAnh == 2 ? "2. Ban đêm / Thiếu sáng (Gamma LUT 256)" : s.MoTaDieuKienAnh)</td>
                         <td>@s.TongSoMau</td>
                         <td>@s.TyLeChinhXacOCRGoc%</td>
                         <td class="fw-bold text-success">@s.TyLeChinhXacSauHauXuLy%</td>

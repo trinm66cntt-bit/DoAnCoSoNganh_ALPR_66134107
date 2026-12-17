@@ -1,4 +1,4 @@
-﻿using System.Data;
+using System.Data;
 using AlprWebMvc.Models;
 using AlprWebMvc.Data.Entities;
 using Microsoft.Data.SqlClient;
@@ -147,11 +147,17 @@ public class AlprSqlRepository
         byte? coCanhBao = null,
         string? maKhuVuc = null,
         bool batTimMoLevenshtein = false,
-        byte nguongKhoangCach = 2)
+        byte nguongKhoangCach = 2,
+        DateTime? tuThoiGian = null,
+        DateTime? denThoiGian = null)
     {
         var list = new List<LogRowViewModel>();
         await using var conn = new SqlConnection(_connStr);
         await using var cmd = new SqlCommand { Connection = conn };
+
+        DateTime? denEffective = denThoiGian.HasValue && denThoiGian.Value.Second == 0
+            ? denThoiGian.Value.AddSeconds(59)
+            : denThoiGian;
 
         var useFuzzy = batTimMoLevenshtein && !string.IsNullOrWhiteSpace(tuKhoaBienSo);
         if (!useFuzzy)
@@ -159,8 +165,8 @@ public class AlprSqlRepository
             cmd.CommandText = "sp_TraCuuNhatKyDaNang";
             cmd.CommandType = CommandType.StoredProcedure;
             cmd.Parameters.AddWithValue("@TuKhoaBienSo", string.IsNullOrWhiteSpace(tuKhoaBienSo) ? DBNull.Value : tuKhoaBienSo.Trim());
-            cmd.Parameters.AddWithValue("@TuNgay", DBNull.Value);
-            cmd.Parameters.AddWithValue("@DenNgay", DBNull.Value);
+            cmd.Parameters.Add("@TuNgay", SqlDbType.DateTime2).Value = (object?)tuThoiGian ?? DBNull.Value;
+            cmd.Parameters.Add("@DenNgay", SqlDbType.DateTime2).Value = (object?)denEffective ?? DBNull.Value;
             cmd.Parameters.AddWithValue("@HuongVaoRa", (object?)huongVaoRa ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@LoaiNhienLieu", (object?)loaiNhienLieu ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@CoCanhBao", (object?)coCanhBao ?? DBNull.Value);
@@ -196,6 +202,8 @@ INNER JOIN KhuVucBaiXe kv ON c.MaKhuVuc = kv.MaKhuVuc
 LEFT JOIN LoaiPhuongTien lp ON nk.MaLoaiPT = lp.MaLoaiPT
 LEFT JOIN NhanVien nv ON nk.MaNVTruc = nv.MaNV
 WHERE dbo.fn_TinhKhoangCachLevenshtein(nk.BienSoChinhThuc, @TuKhoaBienSo) <= @NguongKhoangCach
+  AND (@TuNgay IS NULL OR nk.ThoiGianQuaCong >= @TuNgay)
+  AND (@DenNgay IS NULL OR nk.ThoiGianQuaCong <= @DenNgay)
   AND (@HuongVaoRa IS NULL OR nk.HuongVaoRa = @HuongVaoRa)
   AND (@LoaiNhienLieu IS NULL OR nk.LoaiNhienLieu = @LoaiNhienLieu)
   AND (@CoCanhBao IS NULL OR nk.CoCanhBao = @CoCanhBao)
@@ -203,6 +211,8 @@ WHERE dbo.fn_TinhKhoangCachLevenshtein(nk.BienSoChinhThuc, @TuKhoaBienSo) <= @Ng
 ORDER BY KhoangCachLevenshtein ASC, nk.ThoiGianQuaCong DESC;";
             cmd.Parameters.AddWithValue("@TuKhoaBienSo", tuKhoaBienSo!.Trim().ToUpperInvariant());
             cmd.Parameters.AddWithValue("@NguongKhoangCach", (int)nguongKhoangCach);
+            cmd.Parameters.Add("@TuNgay", SqlDbType.DateTime2).Value = (object?)tuThoiGian ?? DBNull.Value;
+            cmd.Parameters.Add("@DenNgay", SqlDbType.DateTime2).Value = (object?)denEffective ?? DBNull.Value;
             cmd.Parameters.AddWithValue("@HuongVaoRa", (object?)huongVaoRa ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@LoaiNhienLieu", (object?)loaiNhienLieu ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@CoCanhBao", (object?)coCanhBao ?? DBNull.Value);
@@ -269,10 +279,14 @@ ORDER BY KhoangCachLevenshtein ASC, nk.ThoiGianQuaCong DESC;";
         {
             while (await rd1.ReadAsync())
             {
+                var dk = rd1.GetByte(rd1.GetOrdinal("DieuKienAnh"));
+                var moTa = dk == 2
+                    ? "2. Ban đêm / Thiếu sáng (Gamma LUT 256)"
+                    : rd1.GetString(rd1.GetOrdinal("MoTaDieuKienAnh"));
                 vm.OcrStats.Add(new OcrConditionStatRow
                 {
-                    DieuKienAnh = rd1.GetByte(rd1.GetOrdinal("DieuKienAnh")),
-                    MoTaDieuKienAnh = rd1.GetString(rd1.GetOrdinal("MoTaDieuKienAnh")),
+                    DieuKienAnh = dk,
+                    MoTaDieuKienAnh = moTa,
                     TongSoMau = rd1.GetInt32(rd1.GetOrdinal("TongSoMau")),
                     TyLeChinhXacOCRGoc = rd1.IsDBNull(rd1.GetOrdinal("TyLeChinhXacOCRGoc")) ? 0 : rd1.GetDecimal(rd1.GetOrdinal("TyLeChinhXacOCRGoc")),
                     TyLeChinhXacSauHauXuLy = rd1.IsDBNull(rd1.GetOrdinal("TyLeChinhXacSauHauXuLy")) ? 0 : rd1.GetDecimal(rd1.GetOrdinal("TyLeChinhXacSauHauXuLy")),

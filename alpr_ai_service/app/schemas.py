@@ -33,6 +33,25 @@ class RecognizeResponse(BaseModel):
     annotated_image_base64: Optional[str] = None
 
 
+class VideoGateEvent(RecognizeResponse):
+    frame_hits: int = Field(default=1, ge=1)
+    first_seen_sec: float = Field(default=0.0, ge=0.0)
+    last_seen_sec: float = Field(default=0.0, ge=0.0)
+
+
+class VideoRecognizeResponse(BaseModel):
+    total_video_frames: int = Field(default=0, ge=0)
+    sampled_frames: int = Field(default=0, ge=0)
+    detected_frames: int = Field(default=0, ge=0)
+    deduplicated_count: int = Field(default=0, ge=0)
+    sample_fps: float = Field(default=3.0, ge=0.0)
+    cooldown_sec: float = Field(default=7.0, ge=0.0)
+    latency_ms: int = Field(default=0, ge=0)
+    events: List[VideoGateEvent] = Field(default_factory=list)
+    best_annotated_image_base64: Optional[str] = None
+    best_crop_image_base64: Optional[str] = None
+
+
 class BenchmarkItem(BaseModel):
     filename: str
     detected: bool
