@@ -1,20 +1,58 @@
-"""Wave 3.5 Rung 1C deterministic DOCX polisher (0 blank pages, synced TOC/Lists, anti-orphan columns, online ref dates)."""
+"""Wave 3.5 Rung 1D polisher: balanced TOC fields, restored Hình 3.9 2-col grid, anti-orphan STT & Phụ lục 1 widths."""
 import copy
+import io
 import pathlib
 import re
+import struct
 import subprocess
 import sys
 from docx import Document
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 
+try:
+    from PIL import Image as PilImage
+except Exception:
+    PilImage = None
+
+try:
+    import cv2
+    import numpy as np
+except Exception:
+    cv2 = None
+    np = None
+
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 DOCX_PATH = ROOT / "reports/BaoCao_DoAnCoSoNganh_66134107_NguyenMinhTri.docx"
 DIAG_SCRIPT = ROOT / "scripts/generate_bw_diagrams.py"
 
+NS_A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+NS_WP = "{http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing}"
+NS_PIC = "{http://schemas.openxmlformats.org/drawingml/2006/picture}"
+PROP_FIRST_TAGS = {"w:pPr", "w:rPr", "w:tblPr", "w:trPr", "w:tcPr"}
+
 
 def p_text(el) -> str:
     return "".join(t.text or "" for t in el.iter(qn("w:t"))).strip()
+
+
+def has_field_syntax(el) -> bool:
+    return (
+        el.find(f".//{qn('w:fldChar')}") is not None
+        or el.find(f".//{qn('w:instrText')}") is not None
+        or el.find(f".//{qn('w:fldSimple')}") is not None
+    )
+
+
+def ensure_child(parent, tag_name: str):
+    c = parent.find(qn(tag_name))
+    if c is None:
+        c = OxmlElement(tag_name)
+        if tag_name in PROP_FIRST_TAGS:
+            parent.insert(0, c)
+        else:
+            parent.append(c)
+    return c
 
 
 def get_pre_tab_text(p) -> str:
@@ -35,7 +73,6 @@ def get_pre_tab_text(p) -> str:
 
 
 def replace_pre_tab_text(p, new_text: str):
-    """Replaces visible <w:t> text before run-level <w:tab/> while skipping <w:pPr>/<w:tabs>/<w:tab/>."""
     t_nodes = []
     for child in p:
         if child.tag == qn("w:pPr"):
@@ -54,13 +91,6 @@ def replace_pre_tab_text(p, new_text: str):
         t_nodes[0].set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
         for extra in t_nodes[1:]:
             extra.text = ""
-
-def ensure_child(parent, tag_name: str):
-    c = parent.find(qn(tag_name))
-    if c is None:
-        c = OxmlElement(tag_name)
-        parent.append(c)
-    return c
 
 
 def strip_theme_attrs(el):
@@ -94,7 +124,6 @@ def force_black_rpr(rpr, min_halfpt: int = 21, bold=None):
 
 
 def set_clean_ref_para(p, new_text: str):
-    """Replaces reference paragraph content cleanly (stripping split hyperlink tags while keeping bookmarks & pPr)."""
     first_r = p.find(f".//{qn('w:r')}")
     base_rpr = (
         copy.deepcopy(first_r.find(qn("w:rPr")))
@@ -158,6 +187,195 @@ def set_cell_text(tc, new_text: str, halfpt: int = 21, bold: bool = False, align
     p.append(r)
 
 
+def sanitize_and_measure_image_part(part, force_clean_png: bool = False):
+    """Re-encodes image to chunk-stripped 24-bit RGB PNG and returns (w, h)."""
+    blob = part._blob
+    is_png = blob[:8] == b"\x89PNG\r\n\x1a\n"
+    if PilImage is not None:
+        with PilImage.open(io.BytesIO(blob)) as im:
+            w, h = im.size
+            needs_clean = force_clean_png or (
+                im.format == "PNG" and (im.mode in ("RGBA", "LA", "P") or "transparency" in im.info or "icc_profile" in im.info)
+            )
+            if is_png and needs_clean:
+                rgba = im.convert("RGBA")
+                bg = PilImage.new("RGB", (w, h), (255, 255, 255))
+                bg.paste(rgba, mask=rgba.split()[3])
+                buf = io.BytesIO()
+                bg.save(buf, format="PNG")
+                part._blob = buf.getvalue()
+            return w, h
+    if cv2 is not None and np is not None:
+        arr = np.frombuffer(blob, dtype=np.uint8)
+        img = cv2.imdecode(arr, cv2.IMREAD_UNCHANGED)
+        if img is not None:
+            h, w = img.shape[:2]
+            if is_png and (force_clean_png or (len(img.shape) == 3 and img.shape[2] == 4)):
+                if len(img.shape) == 3 and img.shape[2] == 4:
+                    alpha = img[:, :, 3:4].astype(np.float32) / 255.0
+                    bgr = (img[:, :, :3].astype(np.float32) * alpha + 255.0 * (1.0 - alpha)).astype(np.uint8)
+                elif len(img.shape) == 2:
+                    bgr = cv2.cvtColor(img, cv2.COLOR_GRAY2BGR)
+                else:
+                    bgr = img[:, :, :3]
+                ok, enc = cv2.imencode(".png", bgr)
+                if ok:
+                    part._blob = enc.tobytes()
+            return int(w), int(h)
+    if is_png:
+        w, h = struct.unpack(">II", blob[16:24])
+        return int(w), int(h)
+    return 1600, 1000
+
+
+def normalize_image_grid_table(tbl, doc, target_w: int = 9071):
+    """Normalizes 2-column side-by-side image tables with cantSplit rows, clean paragraph wrappers, and fresh RGB PNGs."""
+    rows = tbl.findall(qn("w:tr"))
+    if not rows:
+        return
+    max_cols = max(len(tr.findall(qn("w:tc"))) for tr in rows)
+    if max_cols < 2:
+        return
+
+    col_ws = [target_w // max_cols] * max_cols
+    col_ws[-1] += target_w - sum(col_ws)
+
+    tbl_pr = ensure_child(tbl, "w:tblPr")
+    tbl_w = ensure_child(tbl_pr, "w:tblW")
+    tbl_w.set(qn("w:w"), str(target_w))
+    tbl_w.set(qn("w:type"), "dxa")
+    jc = ensure_child(tbl_pr, "w:jc")
+    jc.set(qn("w:val"), "center")
+    ind = tbl_pr.find(qn("w:tblInd"))
+    if ind is not None:
+        ind.set(qn("w:w"), "0")
+        ind.set(qn("w:type"), "dxa")
+    lay = ensure_child(tbl_pr, "w:tblLayout")
+    lay.set(qn("w:type"), "fixed")
+
+    cmar = ensure_child(tbl_pr, "w:tblCellMar")
+    for side, val in (("w:top", "16"), ("w:bottom", "16"), ("w:left", "45"), ("w:right", "45")):
+        el = ensure_child(cmar, side)
+        el.set(qn("w:w"), val)
+        el.set(qn("w:type"), "dxa")
+
+    grid = ensure_child(tbl, "w:tblGrid")
+    for old_gc in list(grid.findall(qn("w:gridCol"))):
+        grid.remove(old_gc)
+    for wv in col_ws:
+        gc = OxmlElement("w:gridCol")
+        gc.set(qn("w:w"), str(wv))
+        grid.append(gc)
+    if list(tbl).index(grid) > 1:
+        tbl.remove(grid)
+        tbl.insert(1, grid)
+
+    target_cx = max(1800000, (col_ws[0] - 215) * 635)
+    tbl_txt = p_text(tbl)
+    is_38_39 = ("Hình 3.8." in tbl_txt and "Hình 3.9." in tbl_txt)
+    template_drawing = None
+
+    for tr in rows:
+        tr_pr = ensure_child(tr, "w:trPr")
+        tr_h = tr_pr.find(qn("w:trHeight"))
+        if tr_h is not None:
+            tr_pr.remove(tr_h)
+        ensure_child(tr_pr, "w:cantSplit")
+
+        tcs = tr.findall(qn("w:tc"))
+        for c_idx, tc in enumerate(tcs):
+            cw = col_ws[c_idx] if c_idx < len(col_ws) else col_ws[-1]
+            tc_pr = ensure_child(tc, "w:tcPr")
+            shd = tc_pr.find(qn("w:shd"))
+            if shd is not None:
+                tc_pr.remove(shd)
+            gsp = tc_pr.find(qn("w:gridSpan"))
+            if gsp is not None and len(tcs) == max_cols:
+                tc_pr.remove(gsp)
+            tcw = ensure_child(tc_pr, "w:tcW")
+            tcw.set(qn("w:w"), str(cw))
+            tcw.set(qn("w:type"), "dxa")
+            va = ensure_child(tc_pr, "w:vAlign")
+            va.set(qn("w:val"), "top")
+
+            for p_el in tc.findall(qn("w:p")):
+                drawings = p_el.findall(f".//{qn('w:drawing')}")
+                if drawings:
+                    dr = drawings[0]
+                    blip = dr.find(f".//{NS_A}blip")
+                    rid = blip.get(qn("r:embed")) if blip is not None else None
+                    if not rid or rid not in doc.part.related_parts:
+                        continue
+                    px_w, px_h = sanitize_and_measure_image_part(doc.part.related_parts[rid], force_clean_png=True)
+                    target_cy = max(900000, int(round(target_cx * (px_h / float(max(1, px_w))))))
+
+                    if is_38_39 and c_idx == 0 and template_drawing is None:
+                        template_drawing = copy.deepcopy(dr)
+                    elif is_38_39 and c_idx == 1 and template_drawing is not None:
+                        dr = copy.deepcopy(template_drawing)
+                        c_blip = dr.find(f".//{NS_A}blip")
+                        if c_blip is not None:
+                            c_blip.set(qn("r:embed"), rid)
+                    else:
+                        dr = copy.deepcopy(dr)
+
+                    for ext in dr.findall(f".//{NS_WP}extent"):
+                        ext.set("cx", str(target_cx))
+                        ext.set("cy", str(target_cy))
+                    for aext in dr.findall(f".//{NS_A}xfrm/{NS_A}ext"):
+                        aext.set("cx", str(target_cx))
+                        aext.set("cy", str(target_cy))
+                    for srect in dr.findall(f".//{NS_A}srcRect"):
+                        for cattr in ("l", "t", "r", "b"):
+                            srect.attrib.pop(cattr, None)
+
+                    for ch_node in list(p_el):
+                        p_el.remove(ch_node)
+                    clean_ppr = OxmlElement("w:pPr")
+                    jc_p = ensure_child(clean_ppr, "w:jc")
+                    jc_p.set(qn("w:val"), "center")
+                    sp = ensure_child(clean_ppr, "w:spacing")
+                    sp.set(qn("w:before"), "60")
+                    sp.set(qn("w:after"), "60")
+                    sp.set(qn("w:line"), "240")
+                    sp.set(qn("w:lineRule"), "auto")
+                    clean_r = OxmlElement("w:r")
+                    clean_r.append(dr)
+                    p_el.append(clean_ppr)
+                    p_el.append(clean_r)
+
+                    if is_38_39:
+                        b_len = len(doc.part.related_parts[rid]._blob)
+                        print(f"[OK] Rebuilt Hình 3.{8 + c_idx} cell={cw}dxa | RGB_PNG={px_w}x{px_h}px ({b_len}B) -> {target_cx}x{target_cy} EMU ({rid}).")
+                else:
+                    ppr = ensure_child(p_el, "w:pPr")
+                    p_ind = ppr.find(qn("w:ind"))
+                    if p_ind is not None:
+                        ppr.remove(p_ind)
+                    jc_p = ensure_child(ppr, "w:jc")
+                    jc_p.set(qn("w:val"), "center")
+                    sp = ensure_child(ppr, "w:spacing")
+                    sp.set(qn("w:before"), "16")
+                    sp.set(qn("w:after"), "16")
+                    sp.set(qn("w:line"), "235")
+                    sp.set(qn("w:lineRule"), "auto")
+                    for r in p_el.findall(qn("w:r")):
+                        rpr = ensure_child(r, "w:rPr")
+                        force_black_rpr(rpr, min_halfpt=21)
+
+
+def reindex_all_drawing_ids(body) -> int:
+    next_id = 1
+    for dr in body.findall(f".//{qn('w:drawing')}"):
+        for dp in dr.findall(f".//{NS_WP}docPr"):
+            dp.set("id", str(next_id))
+            dp.set("name", f"Picture {next_id}")
+        for cnv in dr.findall(f".//{NS_PIC}cNvPr"):
+            cnv.set("id", str(next_id))
+            cnv.set("name", f"Picture {next_id}")
+        next_id += 1
+    return next_id - 1
+
 def sync_bfd_diagram_21_22():
     if not DIAG_SCRIPT.exists():
         return None
@@ -167,9 +385,7 @@ def sync_bfd_diagram_21_22():
     ma, mb = pat_a.search(src), pat_b.search(src)
     if ma and mb and ma.start() < mb.start():
         blk_a, blk_b = ma.group(0), mb.group(0)
-        new_first = blk_b.replace("2.2", "2.1", 1)
-        new_second = blk_a.replace("2.1", "2.2", 1)
-        src = src[:ma.start()] + new_first + src[ma.end():mb.start()] + new_second + src[mb.end():]
+        src = src[:ma.start()] + blk_b.replace("2.2", "2.1", 1) + src[ma.end():mb.start()] + blk_a.replace("2.1", "2.2", 1) + src[mb.end():]
         with DIAG_SCRIPT.open("w", encoding="utf-8", newline="") as f:
             f.write(src)
     subprocess.run([sys.executable, str(DIAG_SCRIPT)], cwd=str(ROOT), check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -199,15 +415,13 @@ def build_clean_cover_pgborders():
 
 
 def normalize_cover_info_table(tbl):
-    """Widens 2-column cover info block [3200, 5400] dxa (borderless) so 'ThS. Trần Viết Thi' stays on 1 line."""
     rows = tbl.findall(qn("w:tr"))
     if len(rows) < 4 or "Trần Viết Thi" not in p_text(tbl):
         return False
     col_ws = [3200, 5400]
-    tot_w = sum(col_ws)
     tbl_pr = ensure_child(tbl, "w:tblPr")
     tbl_w = ensure_child(tbl_pr, "w:tblW")
-    tbl_w.set(qn("w:w"), str(tot_w))
+    tbl_w.set(qn("w:w"), str(sum(col_ws)))
     tbl_w.set(qn("w:type"), "dxa")
     jc = ensure_child(tbl_pr, "w:jc")
     jc.set(qn("w:val"), "center")
@@ -224,7 +438,6 @@ def normalize_cover_info_table(tbl):
         if len(gcols) == 2:
             for gc, wv in zip(gcols, col_ws):
                 gc.set(qn("w:w"), str(wv))
-
     for tr in rows:
         tcs = tr.findall(qn("w:tc"))
         if len(tcs) == 2:
@@ -283,8 +496,9 @@ def scale_data_table(tbl, target_w: int = 9071, table_hint: str = ""):
                 tcw.set(qn("w:w"), str(target_w))
                 tcw.set(qn("w:type"), "dxa")
                 for r in tc.findall(f".//{qn('w:r')}"):
-                    rpr = ensure_child(r, "w:rPr")
-                    force_black_rpr(rpr, min_halfpt=20, bold=None)
+                    if r.find(f".//{qn('w:drawing')}") is None:
+                        rpr = ensure_child(r, "w:rPr")
+                        force_black_rpr(rpr, min_halfpt=20, bold=None)
         return "code_box"
 
     jc = ensure_child(tbl_pr, "w:jc")
@@ -309,8 +523,9 @@ def scale_data_table(tbl, target_w: int = 9071, table_hint: str = ""):
     )
 
     lr_pad = "36" if (is_pl1_dict or is_b39) else "52"
+    tb_pad = "12" if is_pl1_dict else "14"
     cmar = ensure_child(tbl_pr, "w:tblCellMar")
-    for side, val in (("w:top", "14"), ("w:bottom", "14"), ("w:left", lr_pad), ("w:right", lr_pad)):
+    for side, val in (("w:top", tb_pad), ("w:bottom", tb_pad), ("w:left", lr_pad), ("w:right", lr_pad)):
         el = ensure_child(cmar, side)
         el.set(qn("w:w"), val)
         el.set(qn("w:type"), "dxa")
@@ -319,12 +534,12 @@ def scale_data_table(tbl, target_w: int = 9071, table_hint: str = ""):
     gcols = grid.findall(qn("w:gridCol")) if grid is not None else []
 
     if is_b39 and len(hdr_tcs) == 4:
-        # Fits PhuongTienDangKysController (2684 dxa) & sp_ThongKeSaiSoOCRTheoDieuKienAnh (3381 dxa) cleanly
-        new_ws = [480, 2860, 2151, 3580]
+        # STT=580 (1 line), Controller=2880 (PhuongTienDangKysController 1 line), Views=2071, SQL/AI=3540 (sum=9071)
+        new_ws = [580, 2880, 2071, 3540]
         kind = "bang_3_9"
     elif is_pl1_dict and len(hdr_tcs) == 5:
-        # Fits DuongDanAnhToanCanh (2112 dxa), NVARCHAR(255) (1633 dxa) & (0..SucChuaQuyDoi) (1785 dxa) cleanly
-        new_ws = [480, 2360, 1860, 1930, 2441]
+        # STT=580 (1 line), Attr=2500 (DuongDanAnhToanCanh 1 line), Type=1880, Constraint=1930, Meaning=2181 (sum=9071)
+        new_ws = [580, 2500, 1880, 1930, 2181]
         kind = "phu_luc_1"
     else:
         raw_ws = []
@@ -341,11 +556,11 @@ def scale_data_table(tbl, target_w: int = 9071, table_hint: str = ""):
                 except ValueError:
                     raw_ws.append(1500)
         tot = sum(raw_ws) or 1
-        new_ws = [max(530, round(w * target_w / tot)) for w in raw_ws]
+        new_ws = [max(580, round(w * target_w / tot)) for w in raw_ws]
         if len(hdr_tcs) == len(new_ws):
             for idx, tc in enumerate(hdr_tcs):
                 ht = p_text(tc)
-                min_need = 550 if ht in ("STT", "SL", "#") else (820 if len(ht) <= 6 else (940 if len(ht) <= 9 else 1050))
+                min_need = 620 if ht in ("STT", "SL", "#") else (840 if len(ht) <= 6 else (950 if len(ht) <= 9 else 1060))
                 if new_ws[idx] < min_need:
                     new_ws[idx] = min_need
         diff = target_w - sum(new_ws)
@@ -358,6 +573,8 @@ def scale_data_table(tbl, target_w: int = 9071, table_hint: str = ""):
         for gc, nw in zip(gcols, new_ws):
             gc.set(qn("w:w"), str(nw))
 
+    line_sp = "214" if is_pl1_dict else "218"
+    ba_sp = "3" if is_pl1_dict else "4"
     for r_idx, tr in enumerate(rows):
         col_ptr = 0
         for tc in tr.findall(qn("w:tc")):
@@ -377,34 +594,36 @@ def scale_data_table(tbl, target_w: int = 9071, table_hint: str = ""):
             for p_el in tc.findall(qn("w:p")):
                 ppr = ensure_child(p_el, "w:pPr")
                 sp = ensure_child(ppr, "w:spacing")
-                sp.set(qn("w:before"), "4")
-                sp.set(qn("w:after"), "4")
-                sp.set(qn("w:line"), "218")
+                sp.set(qn("w:before"), ba_sp)
+                sp.set(qn("w:after"), ba_sp)
+                sp.set(qn("w:line"), line_sp)
                 sp.set(qn("w:lineRule"), "auto")
                 jc_p = ensure_child(ppr, "w:jc")
                 if r_idx == 0:
                     jc_p.set(qn("w:val"), "center")
-                elif cell_w <= 650 and len(p_text(p_el)) <= 4:
+                elif cell_w <= 680 and len(p_text(p_el)) <= 4:
                     jc_p.set(qn("w:val"), "center")
                 elif jc_p.get(qn("w:val")) in (None, "both", "distribute"):
                     jc_p.set(qn("w:val"), "left")
                 for r in p_el.findall(qn("w:r")):
-                    rpr = ensure_child(r, "w:rPr")
-                    force_black_rpr(rpr, min_halfpt=21, bold=(True if r_idx == 0 else None))
-                    for sz_tag in ("w:sz", "w:szCs"):
-                        sz = ensure_child(rpr, sz_tag)
-                        if int(sz.get(qn("w:val"), "21")) < 21:
-                            sz.set(qn("w:val"), "21")
+                    if r.find(f".//{qn('w:drawing')}") is None:
+                        rpr = ensure_child(r, "w:rPr")
+                        force_black_rpr(rpr, min_halfpt=21, bold=(True if r_idx == 0 else None))
+                        for sz_tag in ("w:sz", "w:szCs"):
+                            sz = ensure_child(rpr, sz_tag)
+                            if int(sz.get(qn("w:val"), "21")) < 21:
+                                sz.set(qn("w:val"), "21")
             col_ptr += span
     return kind
 
 
 def eliminate_spilled_hard_page_breaks(body, idx_muc_luc: int) -> int:
-    """Replaces hard <w:br w:type='page'/> & spacer lines with clean <w:pageBreakBefore/> on headings (0 blank pages)."""
+    """Field-safe conversion of hard <w:br w:type='page'/> into <w:pageBreakBefore/> (NEVER deletes w:fldChar!)."""
     converted = 0
     pending_pb = False
     to_remove = []
-    for el in list(body)[idx_muc_luc:]:
+    children_slice = list(body)[idx_muc_luc:]
+    for idx_rel, el in enumerate(children_slice):
         has_sect = (el.tag == qn("w:sectPr")) or (el.find(f"{qn('w:pPr')}/{qn('w:sectPr')}") is not None)
         page_brs = [br for br in el.findall(f".//{qn('w:br')}") if br.get(qn("w:type")) == "page"]
         if page_brs:
@@ -414,12 +633,33 @@ def eliminate_spilled_hard_page_breaks(body, idx_muc_luc: int) -> int:
             if not has_sect:
                 pending_pb = True
 
+        # If a trailing empty <w:p> only holds TOC closing <w:fldChar w:fldCharType="end"/>, merge that run into previous <w:p>
+        if (
+            el.tag == qn("w:p")
+            and p_text(el) == ""
+            and not has_sect
+            and el.find(f".//{qn('w:drawing')}") is None
+            and el.find(f".//{qn('w:instrText')}") is None
+            and el.find(f".//{qn('w:fldChar')}") is not None
+        ):
+            f_types = [fc.get(qn("w:fldCharType")) for fc in el.findall(f".//{qn('w:fldChar')}")]
+            if "begin" not in f_types and "end" in f_types and idx_rel > 0:
+                prev_el = children_slice[idx_rel - 1]
+                if prev_el.tag == qn("w:p") and prev_el not in to_remove:
+                    for ch_node in list(el):
+                        if ch_node.tag != qn("w:pPr"):
+                            el.remove(ch_node)
+                            prev_el.append(ch_node)
+                    to_remove.append(el)
+                    continue
+
         is_empty_p = (
             el.tag == qn("w:p")
             and p_text(el) == ""
             and el.find(f".//{qn('w:drawing')}") is None
             and not has_sect
             and el.find(f".//{qn('w:bookmarkStart')}") is None
+            and not has_field_syntax(el)
         )
         if is_empty_p and (page_brs or pending_pb):
             to_remove.append(el)
@@ -442,14 +682,10 @@ def eliminate_spilled_hard_page_breaks(body, idx_muc_luc: int) -> int:
     for dead in to_remove:
         body.remove(dead)
 
-    # Strip any trailing empty spacer <w:p/> right before a pageBreakBefore heading or section break
     cur = list(body)
     for idx in range(len(cur) - 1, idx_muc_luc, -1):
         el = cur[idx]
-        triggers_new_page = (
-            el.tag == qn("w:p") and el.find(f"{qn('w:pPr')}/{qn('w:pageBreakBefore')}") is not None
-        )
-        if triggers_new_page:
+        if el.tag == qn("w:p") and el.find(f"{qn('w:pPr')}/{qn('w:pageBreakBefore')}") is not None:
             k = idx - 1
             while k > idx_muc_luc:
                 prev = cur[k]
@@ -460,13 +696,13 @@ def eliminate_spilled_hard_page_breaks(body, idx_muc_luc: int) -> int:
                     and prev.find(f".//{qn('w:drawing')}") is None
                     and not prev_has_sect
                     and prev.find(f".//{qn('w:bookmarkStart')}") is None
+                    and not has_field_syntax(prev)
                 ):
                     body.remove(prev)
                     k -= 1
                 else:
                     break
 
-    # Ensure first paragraph immediately after any sectPr does NOT carry redundant pageBreakBefore
     cur = list(body)
     after_sect = True
     for el in cur:
@@ -476,8 +712,7 @@ def eliminate_spilled_hard_page_breaks(body, idx_muc_luc: int) -> int:
                 pbb.getparent().remove(pbb)
             if p_text(el) != "":
                 after_sect = False
-        has_s = (el.tag == qn("w:sectPr")) or (el.find(f"{qn('w:pPr')}/{qn('w:sectPr')}") is not None)
-        if has_s:
+        if (el.tag == qn("w:sectPr")) or (el.find(f"{qn('w:pPr')}/{qn('w:sectPr')}") is not None):
             after_sect = True
 
     return converted
@@ -488,7 +723,7 @@ def main():
     doc = Document(str(DOCX_PATH))
     body = doc.element.body
 
-    # 1. Clean styles.xml -> 100% black #000000, white bg, compact TOC 1..3 styles (10.5pt single)
+    # 1. Clean styles.xml -> 100% black #000000, white bg, compact TOC 1..3 styles (10.5pt)
     styles_el = doc.styles.element
     for col in styles_el.findall(f".//{qn('w:color')}"):
         strip_theme_attrs(col)
@@ -502,8 +737,7 @@ def main():
         rpr = st.find(qn("w:rPr"))
         is_toc_st = sid.lower().startswith("toc") or sname.startswith("toc ")
         if rpr is None and is_toc_st:
-            rpr = OxmlElement("w:rPr")
-            st.append(rpr)
+            rpr = ensure_child(st, "w:rPr")
         if rpr is not None:
             force_black_rpr(rpr, min_halfpt=(21 if is_toc_st else 22))
             if is_toc_st:
@@ -518,7 +752,7 @@ def main():
             sp = ensure_child(ppr, "w:spacing")
             sp.set(qn("w:before"), "0")
             sp.set(qn("w:after"), "0")
-            sp.set(qn("w:line"), "232")
+            sp.set(qn("w:line"), "226")
             sp.set(qn("w:lineRule"), "auto")
         if sid.lower() in ("hyperlink", "followedhyperlink") and rpr is not None:
             u = rpr.find(qn("w:u"))
@@ -532,7 +766,6 @@ def main():
         idx_muc_luc,
     )
 
-    # Ensure MỤC LỤC title itself is not indexed into TOC & tighten its bottom spacing
     ml_p = children[idx_muc_luc]
     ml_ppr = ensure_child(ml_p, "w:pPr")
     ml_ol = ml_ppr.find(qn("w:outlineLvl"))
@@ -540,14 +773,12 @@ def main():
         ml_ppr.remove(ml_ol)
     ml_sp = ensure_child(ml_ppr, "w:spacing")
     ml_sp.set(qn("w:before"), "0")
-    ml_sp.set(qn("w:after"), "80")
+    ml_sp.set(qn("w:after"), "60")
 
-    # 2. Widen 2-column cover info tables on BOTH Cover 1 & Sub-cover so 'ThS. Trần Viết Thi' fits on 1 line
-    cover_tbl_fixed = 0
+    # 2. Cover info tables -> [3200, 5400] dxa
     for el in children[:idx_muc_luc]:
-        if el.tag == qn("w:tbl") and normalize_cover_info_table(el):
-            cover_tbl_fixed += 1
-    print(f"[OK] Normalized {cover_tbl_fixed} cover info tables -> [3200, 5400] dxa.")
+        if el.tag == qn("w:tbl"):
+            normalize_cover_info_table(el)
 
     # 3. Embed regenerated Hình 3.1 (BFD) PNG inside Chapter 3 body
     if bfd_png is not None and bfd_png.exists():
@@ -555,16 +786,15 @@ def main():
             el = children[i]
             if el.tag == qn("w:p") and p_text(el).startswith("Hình 3.1.") and "\t" not in p_text(el):
                 for prev in reversed(children[max(idx_mo_dau_pre, i - 3):i + 1]):
-                    blips = prev.findall(".//{http://schemas.openxmlformats.org/drawingml/2006/main}blip")
+                    blips = prev.findall(f".//{NS_A}blip")
                     if blips:
                         rid = blips[0].get(qn("r:embed"))
                         if rid and rid in doc.part.related_parts:
                             doc.part.related_parts[rid]._blob = bfd_png.read_bytes()
-                            print(f"[OK] Embedded updated Hình 3.1 BFD PNG ({bfd_png.name}) -> {rid}.")
                         break
                 break
 
-    # 4. Split Cover 1 (clean black double border) vs Sub-cover 2 (no border) & Roman start=1 ('i')
+    # 4. Split Cover 1 (black double border) vs Sub-cover 2 (no border) & Roman start=1 ('i')
     b_idxs = [i for i in range(idx_muc_luc) if children[i].tag == qn("w:p") and p_text(children[i]).upper() == "BỘ GIÁO DỤC VÀ ĐÀO TẠO"]
     if len(b_idxs) == 2:
         idx_sub = b_idxs[1]
@@ -598,7 +828,6 @@ def main():
 
     children = list(body)
     idx_muc_luc = next((i for i, el in enumerate(children) if el.tag == qn("w:p") and p_text(el).upper() == "MỤC LỤC"), 0)
-
     all_sects = []
     for i, el in enumerate(children):
         sp = el if el.tag == qn("w:sectPr") else el.find(f"{qn('w:pPr')}/{qn('w:sectPr')}")
@@ -617,18 +846,22 @@ def main():
             num.set(qn("w:fmt"), "decimal")
             num.set(qn("w:start"), "1")
 
-    # 5. Eliminate spilled hard <w:br w:type="page"/> paragraphs -> clean <w:pageBreakBefore/> (0 blank pages!)
-    n_pb = eliminate_spilled_hard_page_breaks(body, idx_muc_luc)
-    print(f"[OK] Converted {n_pb} hard page-break runs into zero-blank-page heading pageBreakBefore.")
+    # 5. Field-safe page-break cleanup (preserves 100% of w:fldChar begin..separate..end!)
+    eliminate_spilled_hard_page_breaks(body, idx_muc_luc)
 
     children = list(body)
     idx_muc_luc = next((i for i, el in enumerate(children) if el.tag == qn("w:p") and p_text(el).upper() == "MỤC LỤC"), 0)
+    idx_dm_hinh = next(
+        (i for i, el in enumerate(children) if i > idx_muc_luc and el.tag == qn("w:p") and p_text(el).upper() == "DANH MỤC HÌNH ẢNH" and "\t" not in p_text(el)),
+        idx_muc_luc + 1,
+    )
     idx_mo_dau = next(
         (i for i, el in enumerate(children) if i > idx_muc_luc and el.tag == qn("w:p") and p_text(el).upper() == "PHẦN MỞ ĐẦU" and "\t" not in p_text(el)),
         idx_muc_luc,
     )
+    ensure_child(ensure_child(children[idx_dm_hinh], "w:pPr"), "w:pageBreakBefore")
 
-    # 6. Body content patches + References [4]..[12] (with access date 15/12/2026 on [10]..[12])
+    # 6. Body content patches + References [4]..[12]
     b12_rows = [
         (
             "Thủ tục lưu trữ (Stored Procedures) & Hàm T-SQL",
@@ -755,7 +988,7 @@ def main():
                     set_clean_ref_para(el, rval)
                     break
 
-    # 7. Harvest ALL real body headings & captions, then sync 100% of MỤC LỤC / DANH MỤC HÌNH ẢNH / DANH MỤC BẢNG titles
+    # 7. Sync front-matter TOC/Figure/Table titles 1:1 with body captions
     body_title_map = {}
     rx_key = re.compile(r"^(Hình\s+\d+\.\d+[a-d]?\.|Bảng\s+\d+\.\d+\.|\d+\.\d+(?:\.\d+)?\.)\s+\S+")
     for el in children[idx_mo_dau:]:
@@ -765,20 +998,15 @@ def main():
             if m and m.group(1) not in body_title_map:
                 body_title_map[m.group(1)] = bt
 
-    front_synced = 0
     for wrapper in children[idx_muc_luc:idx_mo_dau]:
         p_targets = [wrapper] if wrapper.tag == qn("w:p") else list(wrapper.iter(qn("w:p")))
         for fp in p_targets:
             pre_t = get_pre_tab_text(fp)
             m = rx_key.match(pre_t)
-            if m and m.group(1) in body_title_map:
-                target_t = body_title_map[m.group(1)]
-                if pre_t != target_t:
-                    replace_pre_tab_text(fp, target_t)
-                    front_synced += 1
-    print(f"[OK] Synced {front_synced} front-matter TOC/Figure/Table title entries 1:1 with body.")
+            if m and m.group(1) in body_title_map and pre_t != body_title_map[m.group(1)]:
+                replace_pre_tab_text(fp, body_title_map[m.group(1)])
 
-    # 8. Global pure-black #000000 & >=10.5pt table/body pass (with anti-orphan widths for Bảng 3.9 & Phụ lục 1)
+    # 8. Pure-black #000000 & table/image-grid normalization (strictly skipping <w:r> with <w:drawing>)
     for col in body.findall(f".//{qn('w:color')}"):
         strip_theme_attrs(col)
         col.set(qn("w:val"), "000000")
@@ -786,33 +1014,38 @@ def main():
         shd.getparent().remove(shd)
     for hl in body.findall(f".//{qn('w:hyperlink')}"):
         for r in hl.findall(qn("w:r")):
-            rpr = ensure_child(r, "w:rPr")
-            force_black_rpr(rpr, min_halfpt=21)
-            u = rpr.find(qn("w:u"))
-            if u is not None:
-                u.set(qn("w:val"), "none")
+            if r.find(f".//{qn('w:drawing')}") is None:
+                rpr = ensure_child(r, "w:rPr")
+                force_black_rpr(rpr, min_halfpt=21)
+                u = rpr.find(qn("w:u"))
+                if u is not None:
+                    u.set(qn("w:val"), "none")
 
-    tbl_kinds = {"bang_3_9": 0, "phu_luc_1": 0, "general": 0, "code_box": 0}
+    tbl_kinds = {"bang_3_9": 0, "phu_luc_1": 0, "general": 0, "code_box": 0, "img_grid": 0}
     prev_caption = ""
     for el in children[idx_muc_luc:]:
         if el.tag == qn("w:p"):
             prev_caption = p_text(el)
             for r in el.findall(qn("w:r")):
-                rpr = ensure_child(r, "w:rPr")
-                force_black_rpr(rpr, min_halfpt=21)
+                if r.find(f".//{qn('w:drawing')}") is None:
+                    rpr = ensure_child(r, "w:rPr")
+                    force_black_rpr(rpr, min_halfpt=21)
         elif el.tag == qn("w:tbl"):
             if el.find(f".//{qn('w:drawing')}") is None:
                 hint = "bang_3_9" if prev_caption.startswith("Bảng 3.9.") else ""
                 k = scale_data_table(el, target_w=9071, table_hint=hint)
                 tbl_kinds[k] = tbl_kinds.get(k, 0) + 1
             else:
-                for r in el.findall(f".//{qn('w:r')}"):
-                    rpr = ensure_child(r, "w:rPr")
-                    force_black_rpr(rpr, min_halfpt=21)
+                normalize_image_grid_table(el, doc, target_w=9071)
+                tbl_kinds["img_grid"] += 1
             prev_caption = ""
 
+    n_imgs = reindex_all_drawing_ids(body)
+    flds = [fc.get(qn("w:fldCharType")) for fc in body.findall(f".//{qn('w:fldChar')}")]
+    assert flds.count("begin") == flds.count("end"), f"Unbalanced fldChar before COM: {flds.count('begin')} vs {flds.count('end')}"
+
     doc.save(str(DOCX_PATH))
-    print(f"[OK] Saved Wave 3.5 Rung 1C DOCX | Table profiles: {tbl_kinds}")
+    print(f"[OK] Saved Wave 3.5 Rung 1D DOCX | Drawings={n_imgs} | fldChar(begin=end={flds.count('begin')}) | Tables={tbl_kinds}")
 
 
 if __name__ == "__main__":
