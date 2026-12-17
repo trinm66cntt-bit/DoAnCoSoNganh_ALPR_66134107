@@ -147,10 +147,12 @@ public class GateMonitorController : Controller
                             Convert.FromBase64String(ev.CropImageBase64));
                     }
 
-                    var evFuel = loaiNhienLieu == 2 ? (byte)2 : ev.FuelType;
                     var evPlate = ev.Detected && !string.IsNullOrWhiteSpace(ev.FinalPlate)
                         ? ev.FinalPlate
                         : "NOPLATE-CHECK";
+                    var regEvFuel = await _repo.GetActiveRegisteredFuelTypeAsync(evPlate);
+                    var evFuel = regEvFuel ?? (loaiNhienLieu == 2 ? (byte)2 : ev.FuelType);
+                    vm.SelectedLoaiNhienLieu = evFuel;
 
                     var evDbRes = await _repo.RecordAndMatchGateEventAsync(
                         maCong: maCong,
@@ -216,10 +218,12 @@ public class GateMonitorController : Controller
                     Convert.FromBase64String(aiRes.CropImageBase64));
             }
 
-            var effectiveFuel = loaiNhienLieu == 2 ? (byte)2 : aiRes.FuelType;
             var officialPlate = aiRes.Detected && !string.IsNullOrWhiteSpace(aiRes.FinalPlate)
                 ? aiRes.FinalPlate
                 : "NOPLATE-CHECK";
+            var regFuel = await _repo.GetActiveRegisteredFuelTypeAsync(officialPlate);
+            var effectiveFuel = regFuel ?? (loaiNhienLieu == 2 ? (byte)2 : aiRes.FuelType);
+            vm.SelectedLoaiNhienLieu = effectiveFuel;
 
             var dbRes = await _repo.RecordAndMatchGateEventAsync(
                 maCong: maCong,

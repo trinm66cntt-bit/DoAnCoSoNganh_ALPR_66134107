@@ -51,5 +51,13 @@ reports/benchmark_preliminary.csv
 # CLO4: khong day anh chup bien so xe trong captures/ len GitHub
 AlprWebMvc/wwwroot/captures/
 
-# Microsoft Office lock files
+# Microsoft Office lock files & retired legacy split drafts
 ~$*
+_local_archive_legacy_docs/
+
+# SAP PowerDesigner 16.7 & DBML Design Source Files (tracked in Git)
+!designs/
+!designs/*.cdm
+!designs/*.pdm
+!designs/*.dbml
+!designs/README.md

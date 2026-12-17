@@ -180,8 +180,8 @@ class SvgBuilder:
         h: float,
         lines: Sequence[str],
         header: Optional[str] = None,
-        rx: float = 0,
-        stroke_w: float = 1.8,
+        rx: float = 2,
+        stroke_w: float = 1.25,
         dashed: bool = False,
         font_size: int = 13,
         bold_first: bool = False,
@@ -192,28 +192,33 @@ class SvgBuilder:
         if register:
             self._register_box(header or (lines[0] if lines else "box"), x, y, w, h)
         node_cls = ' class="node-box"' if register else ' class="container-box"'
-        dash_attr = ' stroke-dasharray="7,5"' if dashed else ""
+        dash_attr = ' stroke-dasharray="6,4"' if dashed else ""
         self.elements.append(
             f'<rect{node_cls} x="{x}" y="{y}" width="{w}" height="{h}" rx="{rx}" '
-            f'fill="#FFFFFF" stroke="#000000" stroke-width="{stroke_w}"{dash_attr}/>'
+            f'fill="#FFFFFF" stroke="#111111" stroke-width="{stroke_w}"{dash_attr}/>'
         )
         if double_border:
             self.elements.append(
-                f'<rect x="{x + 4}" y="{y + 4}" width="{w - 8}" height="{h - 8}" rx="{max(0, rx - 2)}" '
-                f'fill="none" stroke="#000000" stroke-width="1.0"/>'
+                f'<rect x="{x + 3}" y="{y + 3}" width="{w - 6}" height="{h - 6}" rx="{max(0, rx - 1)}" '
+                f'fill="none" stroke="#111111" stroke-width="0.8"/>'
             )
 
         body_y = y
         body_h = h
         if header is not None:
-            hh = 28
+            hh = 26
+            if not dashed and not double_border:
+                self.elements.append(
+                    f'<rect x="{x + 0.6}" y="{y + 0.6}" width="{w - 1.2}" height="{hh - 0.6}" rx="{max(0, rx - 0.5)}" '
+                    f'fill="#F4F5F7" stroke="none"/>'
+                )
             self.elements.append(
-                f'<line x1="{x}" y1="{y + hh}" x2="{x + w}" y2="{y + hh}" stroke="#000000" stroke-width="1.4"/>'
+                f'<line x1="{x}" y1="{y + hh}" x2="{x + w}" y2="{y + hh}" stroke="#111111" stroke-width="1.0"/>'
             )
             self.elements.append(
-                f'<text x="{x + w / 2}" y="{y + 19}" text-anchor="middle" '
-                f'font-family="\'Times New Roman\', \'Segoe UI\', serif" font-size="{font_size}" '
-                f'font-weight="700" fill="#000000">{escape(header)}</text>'
+                f'<text x="{x + w / 2}" y="{y + 17.5}" text-anchor="middle" '
+                f'font-family="\'Segoe UI\', Tahoma, Arial, sans-serif" font-size="{font_size}" '
+                f'font-weight="600" fill="#000000">{escape(header)}</text>'
             )
             body_y = y + hh
             body_h = h - hh
@@ -223,16 +228,16 @@ class SvgBuilder:
             total_th = len(lines) * lh
             start_y = body_y + (body_h - total_th) / 2 + font_size - 1
             for i, ln in enumerate(lines):
-                fw = "700" if (bold_first and i == 0) else "400"
+                fw = "600" if (bold_first and i == 0) else "400"
                 if align_left:
-                    tx = x + 12
+                    tx = x + 11
                     anchor = "start"
                 else:
                     tx = x + w / 2
                     anchor = "middle"
                 self.elements.append(
                     f'<text x="{tx}" y="{start_y + i * lh}" text-anchor="{anchor}" '
-                    f'font-family="\'Segoe UI\', \'Times New Roman\', sans-serif" font-size="{font_size}" '
+                    f'font-family="\'Segoe UI\', Tahoma, Arial, sans-serif" font-size="{font_size}" '
                     f'font-weight="{fw}" fill="#000000">{escape(ln)}</text>'
                 )
 
@@ -240,17 +245,23 @@ class SvgBuilder:
         self, x: float, y: float, w: float, h: float, proc_id: str, lines: Sequence[str], font_size: int = 13
     ) -> None:
         self._register_box(f"P{proc_id}", x, y, w, h)
-        hh = 26
+        hh = 24
+        r = 9
         self.elements.append(
-            f'<rect class="node-box" x="{x}" y="{y}" width="{w}" height="{h}" rx="12" '
-            f'fill="#FFFFFF" stroke="#000000" stroke-width="2.0"/>'
+            f'<rect class="node-box" x="{x}" y="{y}" width="{w}" height="{h}" rx="{r}" '
+            f'fill="#FFFFFF" stroke="#111111" stroke-width="1.3"/>'
         )
         self.elements.append(
-            f'<line x1="{x}" y1="{y + hh}" x2="{x + w}" y2="{y + hh}" stroke="#000000" stroke-width="1.5"/>'
+            f'<path d="M {x + 0.7},{y + hh} L {x + 0.7},{y + r} A {r - 0.7},{r - 0.7} 0 0 1 {x + r},{y + 0.7} '
+            f'L {x + w - r},{y + 0.7} A {r - 0.7},{r - 0.7} 0 0 1 {x + w - 0.7},{y + r} L {x + w - 0.7},{y + hh} Z" '
+            f'fill="#F4F5F7" stroke="none"/>'
         )
         self.elements.append(
-            f'<text x="{x + w / 2}" y="{y + 18}" text-anchor="middle" '
-            f'font-family="\'Times New Roman\', serif" font-size="14" font-weight="700" fill="#000000">{escape(proc_id)}</text>'
+            f'<line x1="{x}" y1="{y + hh}" x2="{x + w}" y2="{y + hh}" stroke="#111111" stroke-width="1.0"/>'
+        )
+        self.elements.append(
+            f'<text x="{x + w / 2}" y="{y + 16.5}" text-anchor="middle" '
+            f'font-family="\'Segoe UI\', Tahoma, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#000000">{escape(proc_id)}</text>'
         )
         lh = font_size + 5
         body_h = h - hh
@@ -258,47 +269,46 @@ class SvgBuilder:
         for i, ln in enumerate(lines):
             self.elements.append(
                 f'<text x="{x + w / 2}" y="{start_y + i * lh}" text-anchor="middle" '
-                f'font-family="\'Segoe UI\', \'Times New Roman\', sans-serif" font-size="{font_size}" '
-                f'font-weight="600" fill="#000000">{escape(ln)}</text>'
+                f'font-family="\'Segoe UI\', Tahoma, Arial, sans-serif" font-size="{font_size}" '
+                f'font-weight="500" fill="#000000">{escape(ln)}</text>'
             )
 
     def gane_sarson_external(self, x: float, y: float, w: float, h: float, lines: Sequence[str], font_size: int = 13) -> None:
         self._register_box(f"EXT:{lines[0]}", x, y, w, h)
-        # Classic Gane & Sarson double-offset shadow border in pure B&W
         self.elements.append(
-            f'<rect x="{x + 4}" y="{y + 4}" width="{w}" height="{h}" fill="#FFFFFF" stroke="#000000" stroke-width="1.2"/>'
+            f'<rect x="{x + 3}" y="{y + 3}" width="{w}" height="{h}" fill="#F2F3F5" stroke="#333333" stroke-width="0.9"/>'
         )
         self.elements.append(
-            f'<rect class="node-box" x="{x}" y="{y}" width="{w}" height="{h}" fill="#FFFFFF" stroke="#000000" stroke-width="2.0"/>'
+            f'<rect class="node-box" x="{x}" y="{y}" width="{w}" height="{h}" fill="#FFFFFF" stroke="#111111" stroke-width="1.3"/>'
         )
         lh = font_size + 5
         start_y = y + (h - len(lines) * lh) / 2 + font_size - 1
         for i, ln in enumerate(lines):
             self.elements.append(
                 f'<text x="{x + w / 2}" y="{start_y + i * lh}" text-anchor="middle" '
-                f'font-family="\'Times New Roman\', \'Segoe UI\', serif" font-size="{font_size}" '
-                f'font-weight="700" fill="#000000">{escape(ln)}</text>'
+                f'font-family="\'Segoe UI\', Tahoma, Arial, sans-serif" font-size="{font_size}" '
+                f'font-weight="600" fill="#000000">{escape(ln)}</text>'
             )
 
     def gane_sarson_store(self, x: float, y: float, w: float, h: float, store_id: str, name: str, font_size: int = 12) -> None:
         self._register_box(f"DS:{store_id}", x, y, w, h)
         id_w = 36
-        # Open-right rectangle: top, bottom, left, and inner vertical divider
         self.elements.append(f'<rect class="node-box" x="{x}" y="{y}" width="{w}" height="{h}" fill="#FFFFFF" stroke="none"/>')
+        self.elements.append(f'<rect x="{x + 0.6}" y="{y + 0.6}" width="{id_w - 0.6}" height="{h - 1.2}" fill="#F4F5F7" stroke="none"/>')
         self.elements.append(
             f'<polyline points="{x + w},{y} {x},{y} {x},{y + h} {x + w},{y + h}" '
-            f'fill="none" stroke="#000000" stroke-width="1.8"/>'
+            f'fill="none" stroke="#111111" stroke-width="1.25"/>'
         )
         self.elements.append(
-            f'<line x1="{x + id_w}" y1="{y}" x2="{x + id_w}" y2="{y + h}" stroke="#000000" stroke-width="1.5"/>'
+            f'<line x1="{x + id_w}" y1="{y}" x2="{x + id_w}" y2="{y + h}" stroke="#111111" stroke-width="1.0"/>'
         )
         self.elements.append(
             f'<text x="{x + id_w / 2}" y="{y + h / 2 + 4}" text-anchor="middle" '
-            f'font-family="\'Times New Roman\', serif" font-size="{font_size}" font-weight="700" fill="#000000">{escape(store_id)}</text>'
+            f'font-family="\'Segoe UI\', Tahoma, Arial, sans-serif" font-size="{font_size}" font-weight="600" fill="#000000">{escape(store_id)}</text>'
         )
         self.elements.append(
             f'<text x="{x + id_w + 8}" y="{y + h / 2 + 4}" text-anchor="start" '
-            f'font-family="\'Segoe UI\', \'Times New Roman\', sans-serif" font-size="{font_size}" font-weight="600" fill="#000000">{escape(name)}</text>'
+            f'font-family="\'Segoe UI\', Tahoma, Arial, sans-serif" font-size="{font_size}" font-weight="500" fill="#000000">{escape(name)}</text>'
         )
 
     def ortho_arrow(
@@ -311,17 +321,17 @@ class SvgBuilder:
         arrow_end: bool = True,
         open_arrow: bool = False,
         font_size: int = 11,
-        stroke_w: float = 1.6,
-        pill_border: bool = True,
+        stroke_w: float = 1.2,
+        pill_border: bool = False,
     ) -> None:
         pts_str = " ".join(f"{px},{py}" for px, py in pts)
-        dash_attr = ' stroke-dasharray="6,4"' if dashed else ""
+        dash_attr = ' stroke-dasharray="5,3.5"' if dashed else ""
         end_marker = ""
         if arrow_end:
             end_marker = ' marker-end="url(#arrow-open)"' if open_arrow else ' marker-end="url(#arrow-solid)"'
         start_marker = ' marker-start="url(#arrow-solid-rev)"' if bidir else ""
         self.edge_elements.append(
-            f'<polyline points="{pts_str}" fill="none" stroke="#000000" '
+            f'<polyline points="{pts_str}" fill="none" stroke="#111111" '
             f'stroke-width="{stroke_w}" stroke-linejoin="miter"{dash_attr}{start_marker}{end_marker}/>'
         )
         if label:
@@ -333,107 +343,140 @@ class SvgBuilder:
                 lx, ly = label_pos
             self.label_pill(lx, ly, label, font_size=font_size, border=pill_border)
 
-    def label_pill(self, cx: float, cy: float, text: str, font_size: int = 11, border: bool = True) -> None:
+    def label_pill(self, cx: float, cy: float, text: str, font_size: int = 11, border: bool = False) -> None:
         lines = text.split("\n")
         max_chars = max(len(s) for s in lines)
-        pad_x = 10 if border else 4
-        pw = max(22, max_chars * (font_size * 0.55) + pad_x)
+        pad_x = 8 if border else 5
+        pw = max(20, max_chars * (font_size * 0.54) + pad_x)
         lh = font_size + 3
-        ph = len(lines) * lh + (5 if border else 2)
+        ph = len(lines) * lh + (4 if border else 2)
         px = cx - pw / 2
         py = cy - ph / 2
-        stroke_attr = ' stroke="#000000" stroke-width="0.9"' if border else ' stroke="none"'
+        stroke_attr = ' stroke="#444444" stroke-width="0.7"' if border else ' stroke="none"'
         self.pill_elements.append(
-            f'<rect class="edge-label-pill" x="{px:.1f}" y="{py:.1f}" width="{pw:.1f}" height="{ph:.1f}" rx="3" '
+            f'<rect class="edge-label-pill" x="{px:.1f}" y="{py:.1f}" width="{pw:.1f}" height="{ph:.1f}" rx="2" '
             f'fill="#FFFFFF"{stroke_attr}/>'
         )
-        sy = py + font_size + (1 if border else 0)
+        sy = py + font_size + (0.5 if border else 0)
         for i, ln in enumerate(lines):
             self.pill_elements.append(
                 f'<text x="{cx:.1f}" y="{sy + i * lh:.1f}" text-anchor="middle" '
-                f'font-family="\'Segoe UI\', \'Times New Roman\', sans-serif" font-size="{font_size}" '
+                f'font-family="\'Segoe UI\', Tahoma, Arial, sans-serif" font-size="{font_size}" '
                 f'fill="#000000">{escape(ln)}</text>'
             )
 
-    def uml_actor(self, cx: float, top_y: float, name_lines: Sequence[str], font_size: int = 13) -> None:
+    def uml_actor(self, cx: float, top_y: float, name_lines: Sequence[str], font_size: int = 12.5) -> None:
         self._register_box(f"ACTOR:{name_lines[0]}", cx - 45, top_y, 90, 96)
-        r = 12
+        r = 11
         hy = top_y + r
-        self.elements.append(f'<circle cx="{cx}" cy="{hy}" r="{r}" fill="#FFFFFF" stroke="#000000" stroke-width="2.0"/>')
-        # Spine, arms, legs
-        self.elements.append(f'<line x1="{cx}" y1="{hy + r}" x2="{cx}" y2="{hy + r + 28}" stroke="#000000" stroke-width="2.0"/>')
-        self.elements.append(f'<line x1="{cx - 20}" y1="{hy + r + 10}" x2="{cx + 20}" y2="{hy + r + 10}" stroke="#000000" stroke-width="2.0"/>')
-        self.elements.append(f'<line x1="{cx}" y1="{hy + r + 28}" x2="{cx - 16}" y2="{hy + r + 50}" stroke="#000000" stroke-width="2.0"/>')
-        self.elements.append(f'<line x1="{cx}" y1="{hy + r + 28}" x2="{cx + 16}" y2="{hy + r + 50}" stroke="#000000" stroke-width="2.0"/>')
-        ty = hy + r + 68
+        self.elements.append(f'<circle cx="{cx}" cy="{hy}" r="{r}" fill="#FFFFFF" stroke="#111111" stroke-width="1.35"/>')
+        self.elements.append(f'<line x1="{cx}" y1="{hy + r}" x2="{cx}" y2="{hy + r + 28}" stroke="#111111" stroke-width="1.35"/>')
+        self.elements.append(f'<line x1="{cx - 19}" y1="{hy + r + 10}" x2="{cx + 19}" y2="{hy + r + 10}" stroke="#111111" stroke-width="1.35"/>')
+        self.elements.append(f'<line x1="{cx}" y1="{hy + r + 28}" x2="{cx - 15}" y2="{hy + r + 49}" stroke="#111111" stroke-width="1.35"/>')
+        self.elements.append(f'<line x1="{cx}" y1="{hy + r + 28}" x2="{cx + 15}" y2="{hy + r + 49}" stroke="#111111" stroke-width="1.35"/>')
+        ty = hy + r + 66
         for i, ln in enumerate(name_lines):
             self.elements.append(
                 f'<text x="{cx}" y="{ty + i * 16}" text-anchor="middle" '
-                f'font-family="\'Segoe UI\', \'Times New Roman\', sans-serif" font-size="{font_size}" '
-                f'font-weight="700" fill="#000000">{escape(ln)}</text>'
+                f'font-family="\'Segoe UI\', Tahoma, Arial, sans-serif" font-size="{font_size}" '
+                f'font-weight="600" fill="#000000">{escape(ln)}</text>'
             )
 
-    def uml_usecase(self, cx: float, cy: float, rx: float, ry: float, lines: Sequence[str], font_size: int = 13) -> None:
+    def uml_usecase(self, cx: float, cy: float, rx: float, ry: float, lines: Sequence[str], font_size: int = 12.5) -> None:
         self._register_box(f"UC:{lines[0]}", cx - rx, cy - ry, 2 * rx, 2 * ry)
         self.elements.append(
             f'<ellipse class="node-box" cx="{cx}" cy="{cy}" rx="{rx}" ry="{ry}" '
-            f'fill="#FFFFFF" stroke="#000000" stroke-width="1.8"/>'
+            f'fill="#FFFFFF" stroke="#111111" stroke-width="1.25"/>'
         )
         lh = font_size + 4
         sy = cy - (len(lines) * lh) / 2 + font_size - 2
         for i, ln in enumerate(lines):
             self.elements.append(
                 f'<text x="{cx}" y="{sy + i * lh}" text-anchor="middle" '
-                f'font-family="\'Segoe UI\', \'Times New Roman\', sans-serif" font-size="{font_size}" '
-                f'font-weight="600" fill="#000000">{escape(ln)}</text>'
+                f'font-family="\'Segoe UI\', Tahoma, Arial, sans-serif" font-size="{font_size}" '
+                f'font-weight="500" fill="#000000">{escape(ln)}</text>'
             )
 
     def merise_entity(
-        self, x: float, y: float, w: float, title: str, pk: str, attrs: Sequence[str], font_size: int = 12
+        self, x: float, y: float, w: float, title: str, pk: str, attrs: Sequence[str], font_size: int = 11
     ) -> float:
         lh = font_size + 5
-        hh = 26
-        h = hh + (1 + len(attrs)) * lh + 12
+        hh = 25
+        r = 5
+        h = hh + (1 + len(attrs)) * lh + 11
         self._register_box(f"ENT:{title}", x, y, w, h)
         self.elements.append(
-            f'<rect class="node-box" x="{x}" y="{y}" width="{w}" height="{h}" '
-            f'fill="#FFFFFF" stroke="#000000" stroke-width="1.9"/>'
+            f'<rect class="node-box" x="{x}" y="{y}" width="{w}" height="{h}" rx="{r}" '
+            f'fill="#FFFFFF" stroke="#111111" stroke-width="1.2"/>'
         )
         self.elements.append(
-            f'<line x1="{x}" y1="{y + hh}" x2="{x + w}" y2="{y + hh}" stroke="#000000" stroke-width="1.5"/>'
+            f'<path d="M {x + 0.6},{y + hh} L {x + 0.6},{y + r} A {r - 0.6},{r - 0.6} 0 0 1 {x + r},{y + 0.6} '
+            f'L {x + w - r},{y + 0.6} A {r - 0.6},{r - 0.6} 0 0 1 {x + w - 0.6},{y + r} L {x + w - 0.6},{y + hh} Z" '
+            f'fill="#F2F3F5" stroke="none"/>'
         )
         self.elements.append(
-            f'<text x="{x + w / 2}" y="{y + 18}" text-anchor="middle" '
-            f'font-family="\'Times New Roman\', serif" font-size="13" font-weight="700" fill="#000000">{escape(title)}</text>'
+            f'<line x1="{x}" y1="{y + hh}" x2="{x + w}" y2="{y + hh}" stroke="#111111" stroke-width="1.0"/>'
+        )
+        self.elements.append(
+            f'<text x="{x + w / 2}" y="{y + 17}" text-anchor="middle" '
+            f'font-family="\'Segoe UI\', Tahoma, Arial, sans-serif" font-size="12" font-weight="600" fill="#000000">{escape(title)}</text>'
         )
         sy = y + hh + font_size + 4
-        # Underlined PK per strict NTU Merise notation
         self.elements.append(
             f'<text x="{x + 10}" y="{sy}" text-anchor="start" text-decoration="underline" '
-            f'font-family="\'Segoe UI\', sans-serif" font-size="{font_size}" font-weight="700" fill="#000000">{escape(pk)}</text>'
+            f'font-family="\'Segoe UI\', Tahoma, sans-serif" font-size="{font_size}" font-weight="600" fill="#000000">{escape(pk)}</text>'
         )
         for i, attr in enumerate(attrs, 1):
             self.elements.append(
                 f'<text x="{x + 10}" y="{sy + i * lh}" text-anchor="start" '
-                f'font-family="\'Segoe UI\', sans-serif" font-size="{font_size}" fill="#000000">{escape(attr)}</text>'
+                f'font-family="\'Segoe UI\', Tahoma, sans-serif" font-size="{font_size}" fill="#111111">{escape(attr)}</text>'
             )
         return h
 
-    def merise_assoc(self, cx: float, cy: float, rx: float, ry: float, name: str, font_size: int = 11) -> None:
+    def merise_assoc(self, cx: float, cy: float, rx: float, ry: float, name: str, font_size: int = 10.5) -> None:
         self._register_box(f"ASSOC:{name}", cx - rx, cy - ry, 2 * rx, 2 * ry)
         self.elements.append(
-            f'<ellipse class="node-box" cx="{cx}" cy="{cy}" rx="{rx}" ry="{ry}" '
-            f'fill="#FFFFFF" stroke="#000000" stroke-width="1.6"/>'
+            f'<rect class="node-box" x="{cx - rx}" y="{cy - ry}" width="{2 * rx}" height="{2 * ry}" rx="{ry}" '
+            f'fill="#FAFAFA" stroke="#111111" stroke-width="1.15"/>'
+        )
+        div_y = cy + ry - 6
+        dx_chord = max(6.0, (max(0.0, 1.0 - ((ry - 6) / ry) ** 2) ** 0.5) * rx)
+        self.elements.append(
+            f'<line x1="{cx - dx_chord + 1:.1f}" y1="{div_y:.1f}" x2="{cx + dx_chord - 1:.1f}" y2="{div_y:.1f}" '
+            f'stroke="#444444" stroke-width="0.75"/>'
         )
         lines = name.split("\n")
-        lh = font_size + 3
-        sy = cy - (len(lines) * lh) / 2 + font_size - 2
+        lh = font_size + 2.5
+        top_cy = cy - 3
+        sy = top_cy - (len(lines) * lh) / 2 + font_size - 1.5
         for i, ln in enumerate(lines):
             self.elements.append(
-                f'<text x="{cx}" y="{sy + i * lh}" text-anchor="middle" '
-                f'font-family="\'Segoe UI\', \'Times New Roman\', sans-serif" font-size="{font_size}" '
-                f'font-style="italic" font-weight="600" fill="#000000">{escape(ln)}</text>'
+                f'<text x="{cx}" y="{sy + i * lh:.1f}" text-anchor="middle" '
+                f'font-family="\'Segoe UI\', Tahoma, sans-serif" font-size="{font_size}" '
+                f'font-weight="500" fill="#000000">{escape(ln)}</text>'
             )
+
+    def _draw_key_glyph(self, cx: float, cy: float, scale: float = 1.0) -> None:
+        """Crisp SSMS/PowerDesigner horizontal key glyph centered around (cx, cy)."""
+        r = 2.6 * scale
+        bx = cx - 3.6 * scale
+        sx1 = bx + r
+        sx2 = cx + 4.8 * scale
+        self.elements.append(
+            f'<circle cx="{bx:.1f}" cy="{cy:.1f}" r="{r:.1f}" fill="#FFFFFF" stroke="#111111" stroke-width="{1.15 * scale:.2f}"/>'
+        )
+        self.elements.append(
+            f'<circle cx="{bx:.1f}" cy="{cy:.1f}" r="{0.8 * scale:.1f}" fill="#111111"/>'
+        )
+        self.elements.append(
+            f'<line x1="{sx1:.1f}" y1="{cy:.1f}" x2="{sx2:.1f}" y2="{cy:.1f}" stroke="#111111" stroke-width="{1.2 * scale:.2f}"/>'
+        )
+        self.elements.append(
+            f'<line x1="{sx2 - 2.2 * scale:.1f}" y1="{cy:.1f}" x2="{sx2 - 2.2 * scale:.1f}" y2="{cy + 2.5 * scale:.1f}" stroke="#111111" stroke-width="{1.1 * scale:.2f}"/>'
+        )
+        self.elements.append(
+            f'<line x1="{sx2 - 0.3 * scale:.1f}" y1="{cy:.1f}" x2="{sx2 - 0.3 * scale:.1f}" y2="{cy + 2.5 * scale:.1f}" stroke="#111111" stroke-width="{1.1 * scale:.2f}"/>'
+        )
 
     def ssms_table(
         self,
@@ -444,45 +487,81 @@ class SvgBuilder:
         cols: Sequence[Tuple[str, str, str]],
         font_size: int = 11,
     ) -> Tuple[float, Dict[str, float]]:
-        """Render SSMS-style physical table: cols = [(badge, col_name, sql_type), ...]. Returns (height, row_y_map)."""
-        hh = 26
-        lh = font_size + 6
-        h = hh + len(cols) * lh + 8
+        """Authentic SSMS Database Diagram / PowerDesigner PDM physical table (Column Names and Data Types view)."""
+        hh = 25
+        lh = font_size + 7
+        h = hh + len(cols) * lh + 2
         self._register_box(f"TBL:{table_name}", x, y, w, h)
+
+        # Subtle drop shadow & crisp 1px outer border like SSMS Database Diagram
+        self.elements.append(
+            f'<rect x="{x + 1.5}" y="{y + 1.5}" width="{w}" height="{h}" fill="#EAEAEA" stroke="none"/>'
+        )
         self.elements.append(
             f'<rect class="node-box" x="{x}" y="{y}" width="{w}" height="{h}" '
-            f'fill="#FFFFFF" stroke="#000000" stroke-width="1.9"/>'
+            f'fill="#FFFFFF" stroke="#1E1E1E" stroke-width="1.0"/>'
+        )
+        # Classic SSMS subtle header band + 1px divider
+        self.elements.append(
+            f'<rect x="{x + 0.5}" y="{y + 0.5}" width="{w - 1.0}" height="{hh - 0.5}" fill="#EFEFEF" stroke="none"/>'
         )
         self.elements.append(
-            f'<rect x="{x}" y="{y}" width="{w}" height="{hh}" fill="#FFFFFF" stroke="#000000" stroke-width="1.5"/>'
+            f'<line x1="{x}" y1="{y + hh}" x2="{x + w}" y2="{y + hh}" stroke="#333333" stroke-width="1.0"/>'
+        )
+        # Tiny SSMS table grid icon in header left + clean table name
+        ix, iy = x + 8, y + 6.5
+        self.elements.append(
+            f'<rect x="{ix}" y="{iy}" width="11" height="11" fill="#FFFFFF" stroke="#222222" stroke-width="0.9"/>'
         )
         self.elements.append(
-            f'<text x="{x + w / 2}" y="{y + 18}" text-anchor="middle" '
-            f'font-family="\'Times New Roman\', \'Segoe UI\', serif" font-size="13" font-weight="700" fill="#000000">dbo.{escape(table_name)}</text>'
+            f'<line x1="{ix}" y1="{iy + 3.5}" x2="{ix + 11}" y2="{iy + 3.5}" stroke="#222222" stroke-width="0.8"/>'
         )
-        badge_x = x + 44
-        type_x = x + w - 8
         self.elements.append(
-            f'<line x1="{badge_x}" y1="{y + hh}" x2="{badge_x}" y2="{y + h}" stroke="#000000" stroke-width="0.8"/>'
+            f'<line x1="{ix + 4}" y1="{iy + 3.5}" x2="{ix + 4}" y2="{iy + 11}" stroke="#222222" stroke-width="0.7"/>'
         )
+        self.elements.append(
+            f'<text x="{x + 25}" y="{y + 16.5}" text-anchor="start" '
+            f'font-family="\'Segoe UI\', Tahoma, sans-serif" font-size="12" font-weight="600" fill="#000000">{escape(table_name)}</text>'
+        )
+
+        # Narrow left key-icon gutter + 2-column (Column Name | Data Type) grid
+        gutter_x = x + 24
+        dtype_div_x = x + w - 96
+        self.elements.append(
+            f'<rect x="{x + 0.5}" y="{y + hh + 0.5}" width="23.5" height="{h - hh - 1.0}" fill="#F7F7F7" stroke="none"/>'
+        )
+        self.elements.append(
+            f'<line x1="{gutter_x}" y1="{y + hh}" x2="{gutter_x}" y2="{y + h}" stroke="#D0D0D0" stroke-width="0.75"/>'
+        )
+        self.elements.append(
+            f'<line x1="{dtype_div_x}" y1="{y + hh}" x2="{dtype_div_x}" y2="{y + h}" stroke="#D8D8D8" stroke-width="0.75"/>'
+        )
+
         row_y: Dict[str, float] = {}
-        for i, (badge, cname, ctype) in enumerate(cols):
-            cy = y + hh + 5 + i * lh + font_size - 2
-            mid_y = y + hh + 4 + i * lh + lh / 2
+        for i, (role, cname, ctype) in enumerate(cols):
+            row_top = y + hh + 1 + i * lh
+            mid_y = row_top + lh / 2
+            cy = row_top + font_size + 2.5
             row_y[cname] = mid_y
-            fw = "700" if "PK" in badge else "400"
-            if badge:
+            if i > 0:
                 self.elements.append(
-                    f'<text x="{x + 22}" y="{cy}" text-anchor="middle" '
-                    f'font-family="\'Consolas\', \'Segoe UI\', monospace" font-size="10" font-weight="700" fill="#000000">{escape(badge)}</text>'
+                    f'<line x1="{gutter_x}" y1="{row_top}" x2="{x + w - 0.5}" y2="{row_top}" stroke="#ECECEC" stroke-width="0.65"/>'
                 )
+            if "PK" in role:
+                self._draw_key_glyph(x + 12, mid_y - 0.5, scale=0.95)
+            elif "FK" in role:
+                self.elements.append(
+                    f'<text x="{x + 12}" y="{cy - 0.5}" text-anchor="middle" '
+                    f'font-family="Tahoma, \'Segoe UI\', sans-serif" font-size="8.5" font-weight="600" fill="#333333">FK</text>'
+                )
+            fw = "600" if "PK" in role else "400"
             self.elements.append(
-                f'<text x="{badge_x + 6}" y="{cy}" text-anchor="start" '
-                f'font-family="\'Segoe UI\', sans-serif" font-size="{font_size}" font-weight="{fw}" fill="#000000">{escape(cname)}</text>'
+                f'<text x="{gutter_x + 6}" y="{cy}" text-anchor="start" '
+                f'font-family="\'Segoe UI\', Tahoma, sans-serif" font-size="{font_size}" font-weight="{fw}" fill="#000000">{escape(cname)}</text>'
             )
             self.elements.append(
-                f'<text x="{type_x}" y="{cy}" text-anchor="end" '
-                f'font-family="\'Consolas\', \'Segoe UI\', monospace" font-size="10" fill="#000000">{escape(ctype)}</text>'
+                f'<text x="{dtype_div_x + 6}" y="{cy}" text-anchor="start" '
+                f'font-family="Tahoma, \'Segoe UI\', sans-serif" font-size="10.5" fill="#1A1A1A">{escape(ctype)}</text>'
             )
         return h, row_y
 
@@ -492,45 +571,40 @@ class SvgBuilder:
         pk_dir: str,
         fk_dir: str,
     ) -> None:
-        """Draw orthogonal SSMS/Crow's-foot FK connector with '1' + perpendicular bar on PK end and crow's-foot + '∞' on FK end."""
+        """Draw authentic SSMS orthogonal FK relationship: miniature key icon on PK end and infinity '∞' on FK end."""
         pts_str = " ".join(f"{px},{py}" for px, py in pts)
-        self.elements.append(
-            f'<polyline points="{pts_str}" fill="none" stroke="#000000" stroke-width="1.45"/>'
+        self.edge_elements.append(
+            f'<polyline points="{pts_str}" fill="none" stroke="#1E1E1E" stroke-width="1.1"/>'
         )
         px, py = pts[0]
-        # Perpendicular tick + '1' on PK side
+        # Small SSMS anchor bar + key glyph on PK (1) side
         if pk_dir in ("L", "R"):
-            dx = -7 if pk_dir == "L" else 7
-            self.elements.append(f'<line x1="{px + dx}" y1="{py - 5}" x2="{px + dx}" y2="{py + 5}" stroke="#000000" stroke-width="1.5"/>')
-            tx = px + (-13 if pk_dir == "L" else 13)
+            dx = -9 if pk_dir == "L" else 9
             self.elements.append(
-                f'<text x="{tx}" y="{py - 6}" text-anchor="middle" font-family="\'Segoe UI\', sans-serif" font-size="10" font-weight="700" fill="#000000">1</text>'
+                f'<line x1="{px}" y1="{py - 3.5}" x2="{px}" y2="{py + 3.5}" stroke="#1E1E1E" stroke-width="1.4"/>'
             )
+            self._draw_key_glyph(px + dx, py - 6.5, scale=0.82)
         else:
-            dy = -7 if pk_dir == "U" else 7
-            self.elements.append(f'<line x1="{px - 5}" y1="{py + dy}" x2="{px + 5}" y2="{py + dy}" stroke="#000000" stroke-width="1.5"/>')
-            ty = py + (-11 if pk_dir == "U" else 17)
+            dy = -9 if pk_dir == "U" else 9
             self.elements.append(
-                f'<text x="{px + 10}" y="{ty}" text-anchor="middle" font-family="\'Segoe UI\', sans-serif" font-size="10" font-weight="700" fill="#000000">1</text>'
+                f'<line x1="{px - 3.5}" y1="{py}" x2="{px + 3.5}" y2="{py}" stroke="#1E1E1E" stroke-width="1.4"/>'
             )
+            self._draw_key_glyph(px + 10, py + dy, scale=0.82)
 
         fx, fy = pts[-1]
-        # Crow's foot + infinity badge on FK side
+        # Small SSMS endpoint dot + crisp infinity '∞' symbol on FK (many) side
+        self.elements.append(
+            f'<circle cx="{fx}" cy="{fy}" r="2.1" fill="#1E1E1E"/>'
+        )
         if fk_dir in ("L", "R"):
-            dx = -10 if fk_dir == "L" else 10
-            self.elements.append(f'<line x1="{fx + dx}" y1="{fy}" x2="{fx}" y2="{fy - 5}" stroke="#000000" stroke-width="1.45"/>')
-            self.elements.append(f'<line x1="{fx + dx}" y1="{fy}" x2="{fx}" y2="{fy + 5}" stroke="#000000" stroke-width="1.45"/>')
-            tx = fx + (-14 if fk_dir == "L" else 14)
+            tx = fx + (-10 if fk_dir == "L" else 10)
             self.elements.append(
-                f'<text x="{tx}" y="{fy - 6}" text-anchor="middle" font-family="\'Segoe UI\', sans-serif" font-size="11" font-weight="700" fill="#000000">∞</text>'
+                f'<text x="{tx}" y="{fy - 4}" text-anchor="middle" font-family="\'Segoe UI\', Tahoma, sans-serif" font-size="12" font-weight="700" fill="#000000">∞</text>'
             )
         else:
-            dy = -10 if fk_dir == "U" else 10
-            self.elements.append(f'<line x1="{fx}" y1="{fy + dy}" x2="{fx - 5}" y2="{fy}" stroke="#000000" stroke-width="1.45"/>')
-            self.elements.append(f'<line x1="{fx}" y1="{fy + dy}" x2="{fx + 5}" y2="{fy}" stroke="#000000" stroke-width="1.45"/>')
-            ty = fy + (-12 if fk_dir == "U" else 18)
+            ty = fy + (-7 if fk_dir == "U" else 14)
             self.elements.append(
-                f'<text x="{fx + 11}" y="{ty}" text-anchor="middle" font-family="\'Segoe UI\', sans-serif" font-size="11" font-weight="700" fill="#000000">∞</text>'
+                f'<text x="{fx + 9}" y="{ty}" text-anchor="middle" font-family="\'Segoe UI\', Tahoma, sans-serif" font-size="12" font-weight="700" fill="#000000">∞</text>'
             )
 
     def to_html(self) -> str:
@@ -555,14 +629,14 @@ class SvgBuilder:
 <body>
 <svg id="rootSvg" xmlns="http://www.w3.org/2000/svg" width="{self.width}" height="{self.height}" viewBox="0 0 {self.width} {self.height}">
   <defs>
-    <marker id="arrow-solid" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#000000"/>
+    <marker id="arrow-solid" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#111111"/>
     </marker>
-    <marker id="arrow-solid-rev" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-      <path d="M 10 1 L 0 5 L 10 9 z" fill="#000000"/>
+    <marker id="arrow-solid-rev" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="6.2" markerHeight="6.2" orient="auto">
+      <path d="M 10 1.5 L 0 5 L 10 8.5 z" fill="#111111"/>
     </marker>
-    <marker id="arrow-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
-      <polyline points="1,1 9,5 1,9" fill="none" stroke="#000000" stroke-width="1.6"/>
+    <marker id="arrow-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <polyline points="1.5,1.5 9,5 1.5,8.5" fill="none" stroke="#111111" stroke-width="1.4"/>
     </marker>
   </defs>
   {body}
@@ -610,19 +684,20 @@ def build_hinh_2_1() -> SvgBuilder:
         font_size=12,
     )
     svg.rect_box(
-        650,
+        645,
         130,
-        340,
+        345,
         66,
         [
             "Đường hầm HTTPS (cloudflared) trỏ về 127.0.0.1:5000",
             "Không mở cổng tường lửa :8000 (AI) và :1433 (SQL)",
         ],
-        header="DNS & Cloudflare Tunnel (Truy cập từ xa)",
+        header="Kênh mở rộng từ xa (Tùy chọn Cloudflare Tunnel)",
         rx=4,
+        dashed=True,
         font_size=11,
     )
-    svg.ortho_arrow([(590, 163), (650, 163)], label="HTTPS", bidir=True, font_size=10)
+    svg.ortho_arrow([(590, 163), (645, 163)], label="HTTPS", label_pos=(617.5, 149), bidir=True, dashed=True, font_size=10)
 
     # Tier 2A: ASP.NET Core MVC .NET 10 (:5000)
     svg.rect_box(
@@ -637,9 +712,9 @@ def build_hinh_2_1() -> SvgBuilder:
         register=False,
     )
     svg.rect_box(
-        65,
+        64,
         304,
-        300,
+        298,
         126,
         [
             "- AccountController (SHA-256 + Cookie 8h)",
@@ -653,14 +728,14 @@ def build_hinh_2_1() -> SvgBuilder:
         align_left=True,
     )
     svg.rect_box(
-        385,
+        382,
         304,
-        300,
+        306,
         126,
         [
             "- AppDbContext (EF Core 10: FromSqlRaw)",
             "- AlprSqlRepository (ADO.NET SqlDataReader)",
-            "- Gọi 40 SP CRUD & 06 SP nghiệp vụ",
+            "- Gọi 41 SP danh mục & 06 SP nghiệp vụ (47 SP)",
             "- Đọc đa bảng kết quả thống kê PCCC/OCR",
         ],
         header="Khối Truy cập CSDL (EF Core 10 + SqlDataReader)",
@@ -669,9 +744,9 @@ def build_hinh_2_1() -> SvgBuilder:
         align_left=True,
     )
     svg.rect_box(
-        705,
+        708,
         304,
-        290,
+        288,
         126,
         [
             "- AlprAiClient (HttpClient Timeout 120s)",
@@ -684,8 +759,8 @@ def build_hinh_2_1() -> SvgBuilder:
         font_size=11,
         align_left=True,
     )
-    svg.ortho_arrow([(365, 367), (385, 367)], bidir=True)
-    svg.ortho_arrow([(685, 367), (705, 367)], bidir=True)
+    svg.ortho_arrow([(362, 367), (382, 367)], bidir=True)
+    svg.ortho_arrow([(688, 367), (708, 367)], bidir=True)
 
     # Vertical Browser <-> Web MVC
     svg.ortho_arrow(
@@ -874,25 +949,25 @@ def build_hinh_3_1_bfd() -> SvgBuilder:
 
     # Bus line from Root (540, 142) to 4 columns
     bus_y = 172
-    svg.ortho_arrow([(540, 142), (540, bus_y)], arrow_end=False, stroke_w=1.8)
+    svg.ortho_arrow([(540, 142), (540, bus_y)], arrow_end=False, stroke_w=1.3)
     centers = [x + 117 for x, _, _ in cols]
-    svg.ortho_arrow([(centers[0], bus_y), (centers[-1], bus_y)], arrow_end=False, stroke_w=1.8)
+    svg.ortho_arrow([(centers[0], bus_y), (centers[-1], bus_y)], arrow_end=False, stroke_w=1.3)
 
     for x, l1_title, leaves in cols:
         cx = x + 117
-        svg.ortho_arrow([(cx, bus_y), (cx, 200)], arrow_end=False, stroke_w=1.8)
-        svg.rect_box(x, 200, 234, 62, l1_title.split("\n"), bold_first=True, font_size=12, stroke_w=1.9)
+        svg.ortho_arrow([(cx, bus_y), (cx, 200)], arrow_end=False, stroke_w=1.3)
+        svg.rect_box(x, 200, 234, 62, l1_title.split("\n"), bold_first=True, font_size=12, stroke_w=1.35)
 
         spine_x = x + 14
         last_cy = 340 + (len(leaves) - 1) * 92 + 33
-        svg.ortho_arrow([(spine_x, 262), (spine_x, last_cy)], arrow_end=False, stroke_w=1.5)
+        svg.ortho_arrow([(spine_x, 262), (spine_x, last_cy)], arrow_end=False, stroke_w=1.2)
 
         for idx, lf in enumerate(leaves):
             ly = 340 + idx * 92
             lx = x + 28
             lw = 206
             lh = 66
-            svg.ortho_arrow([(spine_x, ly + lh / 2), (lx, ly + lh / 2)], arrow_end=False, stroke_w=1.5)
+            svg.ortho_arrow([(spine_x, ly + lh / 2), (lx, ly + lh / 2)], arrow_end=False, stroke_w=1.2)
             svg.rect_box(lx, ly, lw, lh, lf.split("\n"), font_size=11, align_left=True)
 
     return svg
@@ -1002,8 +1077,8 @@ def _rebuild_hinh_3_2_clean() -> SvgBuilder:
         bh,
         [],
         header="Hệ thống nhận diện biển số xe ra vào cổng (ALPR - NTU)",
-        stroke_w=2.0,
-        font_size=14,
+        stroke_w=1.35,
+        font_size=13,
         register=False,
     )
 
@@ -1044,16 +1119,16 @@ def _rebuild_hinh_3_2_clean() -> SvgBuilder:
 
     # Guard -> UC 0..2
     for i in (0, 1, 2):
-        svg.add_raw(f'<line x1="135" y1="232" x2="{ucs[i][0] - 150}" y2="{ucs[i][1]}" stroke="#000000" stroke-width="1.45"/>')
+        svg.add_raw(f'<line x1="135" y1="232" x2="{ucs[i][0] - 150}" y2="{ucs[i][1]}" stroke="#111111" stroke-width="1.2"/>')
 
     # An ninh PCCC -> UC 0..6
     for i in range(0, 7):
-        svg.add_raw(f'<line x1="135" y1="560" x2="{ucs[i][0] - 150}" y2="{ucs[i][1]}" stroke="#000000" stroke-width="1.35"/>')
+        svg.add_raw(f'<line x1="135" y1="560" x2="{ucs[i][0] - 150}" y2="{ucs[i][1]}" stroke="#111111" stroke-width="1.15"/>')
 
     # Admin -> UC 0..7 (8 straight UML association lines, all passing >=125px below Login oval at (760,176))
     for i in range(0, 8):
         svg.edge_elements.append(
-            f'<line x1="925" y1="535" x2="{ucs[i][0] + 150}" y2="{ucs[i][1]}" stroke="#000000" stroke-width="1.35"/>'
+            f'<line x1="925" y1="535" x2="{ucs[i][0] + 150}" y2="{ucs[i][1]}" stroke="#111111" stroke-width="1.15"/>'
         )
 
     return svg
@@ -1062,17 +1137,17 @@ def _rebuild_hinh_3_2_clean() -> SvgBuilder:
 def build_hinh_3_3_dfd0() -> SvgBuilder:
     svg = SvgBuilder(
         1060,
-        650,
+        660,
         "HÌNH 3.3. SƠ ĐỒ LUỒNG DỮ LIỆU MỨC BỐI CẢNH - MỨC 0 (GANE & SARSON CONTEXT DFD)",
         "Biểu diễn luồng thông tin vào/ra giữa 03 tác nhân ngoài và Tiến trình 0 (Không chứa kho dữ liệu)",
     )
 
-    # Central Process 0
+    # Central Process 0 (x=350..640, y=248..394)
     svg.gane_sarson_process(
-        335,
-        255,
+        350,
+        248,
         290,
-        130,
+        146,
         "0",
         [
             "HỆ THỐNG NHẬN DIỆN",
@@ -1083,64 +1158,74 @@ def build_hinh_3_3_dfd0() -> SvgBuilder:
     )
 
     # 3 External Entities in UPPERCASE rectangles
-    svg.gane_sarson_external(36, 110, 215, 80, ["NHÂN VIÊN", "TRỰC CỔNG"])
-    svg.gane_sarson_external(36, 465, 215, 80, ["CÁN BỘ", "AN NINH PCCC"])
-    svg.gane_sarson_external(818, 278, 206, 84, ["QUẢN TRỊ VIÊN"])
+    svg.gane_sarson_external(36, 86, 215, 80, ["NHÂN VIÊN", "TRỰC CỔNG"])
+    svg.gane_sarson_external(36, 496, 215, 80, ["CÁN BỘ", "AN NINH PCCC"])
+    svg.gane_sarson_external(820, 279, 206, 84, ["QUẢN TRỊ VIÊN"])
 
-    # Balanced flows F1..F6 with NHÂN VIÊN TRỰC CỔNG
+    # Nested non-crossing flows F1..F6 with NHÂN VIÊN TRỰC CỔNG (all labels strictly off-line)
     svg.ortho_arrow(
-        [(251, 125), (520, 125), (520, 255)],
+        [(251, 108), (565, 108), (565, 248)],
         label="F1: Thông tin đăng nhập ca trực\nF2: Ảnh xe, làn cổng & lệnh sửa tay",
-        label_pos=(430, 108),
+        label_pos=(412, 84),
+        font_size=10.5,
     )
     svg.ortho_arrow(
-        [(251, 168), (435, 168), (435, 255)],
+        [(251, 148), (465, 148), (465, 248)],
         label="F3: Điều kiện tra cứu nhật ký cổng",
-        label_pos=(385, 188),
+        label_pos=(358, 134),
+        font_size=10.5,
     )
     svg.ortho_arrow(
-        [(335, 285), (150, 285), (150, 190)],
-        label="F4: Phiên xác thực\nF5: KQ AI, đối sánh & cảnh báo",
-        label_pos=(228, 246),
+        [(350, 276), (154, 276), (154, 166)],
+        label="F4: Phiên xác thực Cookie\nF5: KQ AI, đối sánh & cảnh báo",
+        label_pos=(252, 254),
+        font_size=10.5,
     )
     svg.ortho_arrow(
-        [(335, 325), (90, 325), (90, 190)],
+        [(350, 314), (76, 314), (76, 166)],
         label="F6: Danh sách nhật ký vào/ra",
-        label_pos=(212, 344),
+        label_pos=(250, 300),
+        font_size=10.5,
     )
 
-    # Balanced flows F7..F10 with CÁN BỘ AN NINH PCCC
+    # Nested non-crossing flows F7..F10 with CÁN BỘ AN NINH PCCC (0 floating/broken line segments)
     svg.ortho_arrow(
-        [(251, 490), (435, 490), (435, 385)],
-        label="F7: Hồ sơ xe nội bộ & danh sách đen",
-        label_pos=(388, 468),
-    )
-    svg.ortho_arrow(
-        [(251, 530), (525, 530), (525, 385)],
-        label="F8: Tham số thống kê PCCC, hậu kiểm & kiểm thử OCR",
-        label_pos=(455, 554),
-    )
-    svg.ortho_arrow(
-        [(335, 362), (145, 362), (145, 465)],
+        [(350, 350), (76, 350), (76, 496)],
         label="F9: KQ lưu xe & cảnh báo DS đen",
-        label_pos=(226, 390),
+        label_pos=(214, 366),
+        font_size=10.5,
     )
     svg.ortho_arrow(
-        [(375, 385), (375, 428), (82, 428), (82, 465)],
+        [(350, 384), (154, 384), (154, 496)],
         label="F10: Dashboard PCCC, vết sửa tay, CSV & sai số OCR",
-        label_pos=(228, 430),
+        label_pos=(306, 412),
+        font_size=10.5,
+    )
+    svg.ortho_arrow(
+        [(251, 518), (465, 518), (465, 394)],
+        label="F7: Hồ sơ xe nội bộ & danh sách đen",
+        label_pos=(358, 504),
+        font_size=10.5,
+    )
+    svg.ortho_arrow(
+        [(251, 556), (565, 556), (565, 394)],
+        label="F8: Tham số thống kê PCCC, hậu kiểm & kiểm thử OCR",
+        label_pos=(412, 573),
+        font_size=10.5,
     )
 
     # Balanced flows F11..F12 with QUẢN TRỊ VIÊN
     svg.ortho_arrow(
-        [(818, 298), (625, 298)],
+        [(820, 300), (640, 300)],
         label="F11: Cấu hình nhân viên,\nbãi xe, cổng & loại xe",
-        label_pos=(722, 260),
+        label_pos=(730, 274),
+        font_size=10.5,
     )
     svg.ortho_arrow(
-        [(625, 342), (818, 342)],
+        [(640, 344), (820, 344)],
         label="F12: Trạng thái danh mục\n& phân quyền hệ thống",
-        label_pos=(722, 382),
+        label_pos=(730, 370),
+        font_size=10.5,
     )
 
     return svg
@@ -1148,75 +1233,83 @@ def build_hinh_3_3_dfd0() -> SvgBuilder:
 
 def build_hinh_3_4_dfd1() -> SvgBuilder:
     svg = SvgBuilder(
-        1080,
-        820,
+        1095,
+        815,
         "HÌNH 3.4. SƠ ĐỒ LUỒNG DỮ LIỆU MỨC ĐỈNH - MỨC 1 (GANE & SARSON LEVEL-1 DFD)",
         "Phân rã thành 04 tiến trình chính, 03 tác nhân ngoài và 08 kho dữ liệu D1..D8 bảo toàn luồng F1..F12",
     )
 
-    # Left Column: 3 External Entities (x=28, w=172 -> right edge x=200)
-    svg.gane_sarson_external(28, 125, 172, 74, ["QUẢN TRỊ VIÊN"], font_size=12)
-    svg.gane_sarson_external(28, 375, 172, 74, ["NHÂN VIÊN", "TRỰC CỔNG"], font_size=12)
-    svg.gane_sarson_external(28, 635, 172, 74, ["CÁN BỘ", "AN NINH PCCC"], font_size=12)
+    # Left Column: 3 External Entities (x=24, w=162 -> right edge x=186)
+    svg.gane_sarson_external(24, 100, 162, 72, ["QUẢN TRỊ VIÊN"], font_size=12)
+    svg.gane_sarson_external(24, 456, 162, 76, ["NHÂN VIÊN", "TRỰC CỔNG"], font_size=12)
+    svg.gane_sarson_external(24, 660, 162, 76, ["CÁN BỘ", "AN NINH PCCC"], font_size=12)
 
-    # Center Column: 4 Gane & Sarson Processes (x=415, w=255, h=104)
-    svg.gane_sarson_process(415, 108, 255, 104, "1", ["Quản lý truy cập &", "danh mục hệ thống"], font_size=13)
-    svg.gane_sarson_process(415, 282, 255, 104, "2", ["Quản lý hồ sơ xe nội bộ", "& danh sách đen"], font_size=13)
-    svg.gane_sarson_process(415, 458, 255, 104, "3", ["Nhận diện AI, đối sánh", "vào/ra & hậu kiểm cổng"], font_size=13)
-    svg.gane_sarson_process(415, 634, 255, 104, "4", ["Tra cứu nhật ký, thống kê", "PCCC & thực nghiệm OCR"], font_size=13)
+    # Center Column: 4 Gane & Sarson Processes (x=418, w=242, h=104 -> right edge x=660)
+    svg.gane_sarson_process(418, 86, 242, 104, "1", ["Quản lý truy cập &", "danh mục hệ thống"], font_size=13)
+    svg.gane_sarson_process(418, 272, 242, 104, "2", ["Quản lý hồ sơ xe nội bộ", "& danh sách đen"], font_size=13)
+    svg.gane_sarson_process(418, 452, 242, 104, "3", ["Nhận diện AI, đối sánh", "vào/ra & hậu kiểm cổng"], font_size=13)
+    svg.gane_sarson_process(418, 644, 242, 104, "4", ["Tra cứu nhật ký, thống kê", "PCCC & thực nghiệm OCR"], font_size=13)
 
-    # Right Column: 8 Open-Right Data Stores D1..D8 (x=835, w=215, h=38)
+    # Right Column: 8 Open-Right Data Stores D1..D8 (x=876, w=198, h=38)
     stores = [
-        ("D1", "LoaiPhuongTien", 104),
-        ("D2", "KhuVucBaiXe", 184),
-        ("D3", "CongKiemSoat", 264),
-        ("D4", "NhanVien", 344),
-        ("D5", "PhuongTienDangKy", 434),
-        ("D6", "DanhSachDen", 514),
+        ("D1", "LoaiPhuongTien", 88),
+        ("D2", "KhuVucBaiXe", 168),
+        ("D3", "CongKiemSoat", 248),
+        ("D4", "NhanVien", 328),
+        ("D5", "PhuongTienDangKy", 420),
+        ("D6", "DanhSachDen", 504),
         ("D7", "NhatKyVaoRa", 604),
-        ("D8", "LichSuSuaBienSo", 694),
+        ("D8", "LichSuSuaBienSo", 704),
     ]
     for sid, sname, sy in stores:
-        svg.gane_sarson_store(835, sy, 215, 38, sid, sname)
+        svg.gane_sarson_store(876, sy, 198, 38, sid, sname)
 
-    # Conserved External Flows F1..F12 (Left <-> Center, zero crossing over any box)
-    svg.ortho_arrow([(200, 145), (415, 145)], label="F11: Cấu hình danh mục & NV", label_pos=(308, 128), font_size=10)
-    svg.ortho_arrow([(415, 180), (200, 180)], label="F12: Trạng thái phân quyền", label_pos=(308, 198), font_size=10)
+    # 12 Separate Unidirectional External Flows F1..F12 (0 merged bidir arrows, 0 broken lines)
+    svg.ortho_arrow([(186, 118), (418, 118)], label="F11: Cấu hình danh mục & NV", label_pos=(302, 104), font_size=10)
+    svg.ortho_arrow([(418, 152), (186, 152)], label="F12: Trạng thái phân quyền", label_pos=(302, 166), font_size=10)
 
-    # Guard <-> P1 (F1, F4), P3 (F2, F5), P4 (F3, F6)
-    svg.ortho_arrow([(114, 375), (114, 236), (415, 236), (415, 198)], label="F1: Đăng nhập / F4: Phiên Cookie", label_pos=(295, 236), bidir=True, font_size=10)
-    svg.ortho_arrow([(200, 400), (362, 400), (362, 490), (415, 490)], label="F2: Ảnh xe, cổng\n& sửa tay", label_pos=(310, 400), font_size=10)
-    svg.ortho_arrow([(415, 530), (332, 530), (332, 434), (200, 434)], label="F5: Biển số, đối sánh\n& cảnh báo", label_pos=(332, 512), font_size=10)
-    svg.ortho_arrow([(114, 449), (114, 588), (415, 588), (415, 654)], label="F3: Lọc nhật ký / F6: KQ tra cứu", label_pos=(308, 588), bidir=True, font_size=10)
+    # Guard -> P1 (F1) and P1 -> Guard (F4) separated cleanly
+    svg.ortho_arrow([(74, 456), (74, 212), (452, 212), (452, 190)], label="F1: Thông tin đăng nhập", label_pos=(295, 199), font_size=10)
+    svg.ortho_arrow([(486, 190), (486, 238), (118, 238), (118, 456)], label="F4: Phiên xác thực Cookie", label_pos=(305, 251), font_size=10)
 
-    # An ninh PCCC <-> P2 (F7, F9 routed cleanly in open corridor x=218, 234) and P4 (F8, F10)
-    svg.ortho_arrow([(200, 646), (218, 646), (218, 316), (415, 316)], label="F7: Hồ sơ xe & DS đen", label_pos=(322, 298), font_size=10)
-    svg.ortho_arrow([(415, 352), (234, 352), (234, 660), (200, 660)], label="F9: KQ lưu xe & kiểm tra DS đen", label_pos=(324, 352), font_size=10)
-    svg.ortho_arrow([(200, 678), (415, 678)], label="F8: Tham số PCCC & OCR", label_pos=(325, 662), font_size=10)
-    svg.ortho_arrow([(415, 704), (200, 704)], label="F10: Dashboard, Audit, CSV, CER", label_pos=(318, 722), font_size=10)
+    # An ninh PCCC -> P2 (F7) and P2 -> An ninh PCCC (F9)
+    svg.ortho_arrow([(186, 666), (202, 666), (202, 304), (418, 304)], label="F7: Hồ sơ xe & DS đen", label_pos=(318, 291), font_size=10)
+    svg.ortho_arrow([(418, 344), (218, 344), (218, 678), (186, 678)], label="F9: KQ lưu xe & kiểm tra DS đen", label_pos=(322, 357), font_size=10)
 
-    # Data Store Flows (Center <-> Right via dedicated vertical channels x=710, 738, 766, 794)
+    # Guard -> P3 (F2) and P3 -> Guard (F5)
+    svg.ortho_arrow([(186, 480), (418, 480)], label="F2: Ảnh/video cổng & sửa tay", label_pos=(322, 467), font_size=10)
+    svg.ortho_arrow([(418, 516), (186, 516)], label="F5: Biển số, đối sánh & cảnh báo", label_pos=(322, 529), font_size=10)
+
+    # Guard -> P4 (F3) and P4 -> Guard (F6) separated cleanly
+    svg.ortho_arrow([(138, 532), (138, 578), (452, 578), (452, 644)], label="F3: Điều kiện lọc nhật ký", label_pos=(324, 565), font_size=10)
+    svg.ortho_arrow([(486, 644), (486, 608), (102, 608), (102, 532)], label="F6: Danh sách nhật ký vào/ra", label_pos=(324, 621), font_size=10)
+
+    # An ninh PCCC -> P4 (F8) and P4 -> An ninh PCCC (F10)
+    svg.ortho_arrow([(186, 696), (418, 696)], label="F8: Tham số PCCC, CSV & OCR", label_pos=(304, 683), font_size=10)
+    svg.ortho_arrow([(418, 726), (186, 726)], label="F10: Dashboard, Audit, CSV, CER", label_pos=(304, 739), font_size=10)
+
+    # Data Store Flows (vertical routing channels at x=780..866; labels sit cleanly off-line in x=665..775)
     # Process 1 <-> D1, D2, D3, D4
-    svg.ortho_arrow([(670, 123), (835, 123)], label="Đọc/Ghi loại xe", label_pos=(752, 108), bidir=True, font_size=10)
-    svg.ortho_arrow([(670, 155), (720, 155), (720, 203), (835, 203)], bidir=True)
-    svg.ortho_arrow([(720, 203), (720, 283), (835, 283)], arrow_end=True)
-    svg.ortho_arrow([(670, 188), (702, 188), (702, 363), (835, 363)], label="Xác thực & CRUD", label_pos=(765, 244), bidir=True, font_size=10)
+    svg.ortho_arrow([(660, 107), (876, 107)], label="Đọc/Ghi loại xe", label_pos=(768, 94), bidir=True, font_size=10)
+    svg.ortho_arrow([(660, 138), (796, 138), (796, 180), (876, 180)], label="CRUD bãi & cổng", label_pos=(726, 125), bidir=True, font_size=10)
+    svg.ortho_arrow([(796, 180), (796, 267), (876, 267)], arrow_end=True)
+    svg.ortho_arrow([(660, 168), (780, 168), (780, 347), (876, 347)], label="Xác thực & NV", label_pos=(718, 155), bidir=True, font_size=10)
 
-    # Process 2 <-> D1, D5, D6
-    svg.ortho_arrow([(670, 315), (748, 315), (748, 453), (835, 453)], label="Hồ sơ xe nội bộ", label_pos=(755, 412), bidir=True, font_size=10)
-    svg.ortho_arrow([(670, 352), (732, 352), (732, 533), (835, 533)], label="Biển cảnh báo", label_pos=(780, 495), bidir=True, font_size=10)
+    # Process 2 <-> D5, D6
+    svg.ortho_arrow([(660, 304), (830, 304), (830, 433), (876, 433)], label="Hồ sơ xe nội bộ", label_pos=(724, 291), bidir=True, font_size=10)
+    svg.ortho_arrow([(660, 344), (818, 344), (818, 517), (876, 517)], label="Biển cảnh báo", label_pos=(722, 331), bidir=True, font_size=10)
 
-    # Process 3 <-> D2, D3, D5, D6, D7, D8
-    svg.ortho_arrow([(835, 465), (775, 465), (775, 485), (670, 485)], arrow_end=True)
-    svg.ortho_arrow([(835, 542), (775, 542), (775, 505), (670, 505)], arrow_end=True)
-    svg.ortho_arrow([(670, 522), (792, 522), (792, 214), (835, 214)], label="Cập nhật chỗ & EV", label_pos=(782, 326), font_size=10)
-    svg.ortho_arrow([(670, 540), (760, 540), (760, 623), (835, 623)], label="Đối sánh & ghi lượt", label_pos=(758, 582), bidir=True, font_size=10)
-    svg.ortho_arrow([(670, 554), (740, 554), (740, 713), (835, 713)], label="Ghi vết sửa tay", label_pos=(786, 668), font_size=10)
+    # Process 3 <-> D2, D5, D6, D7, D8
+    svg.ortho_arrow([(876, 447), (804, 447), (804, 474), (660, 474)], label="Tra xe ĐK & DS đen", label_pos=(730, 461), arrow_end=True, font_size=10)
+    svg.ortho_arrow([(876, 531), (804, 531), (804, 474)], arrow_end=False)
+    svg.ortho_arrow([(660, 502), (854, 502), (854, 194), (876, 194)], label="Cập nhật chỗ & EV", label_pos=(730, 489), font_size=10)
+    svg.ortho_arrow([(660, 528), (790, 528), (790, 616), (876, 616)], label="Đối sánh & ghi lượt", label_pos=(725, 515), bidir=True, font_size=10)
+    svg.ortho_arrow([(660, 550), (832, 550), (832, 716), (876, 716)], label="Ghi vết sửa tay", label_pos=(722, 563), font_size=10)
 
-    # Process 4 <-> D2, D7, D8
-    svg.ortho_arrow([(835, 635), (715, 635), (715, 668), (670, 668)], label="Đọc nhật ký & OCR", label_pos=(752, 642), font_size=10)
-    svg.ortho_arrow([(835, 724), (670, 724)], label="Đọc vết hậu kiểm", label_pos=(755, 742), font_size=10)
-    svg.ortho_arrow([(835, 195), (812, 195), (812, 695), (670, 695)], arrow_end=True)
+    # Process 4 <- D2, D7, D8
+    svg.ortho_arrow([(876, 632), (804, 632), (804, 666), (660, 666)], label="Đọc nhật ký & OCR", label_pos=(730, 653), font_size=10)
+    svg.ortho_arrow([(876, 202), (866, 202), (866, 696), (660, 696)], label="Đọc sức chứa & PCCC", label_pos=(732, 683), font_size=10)
+    svg.ortho_arrow([(876, 732), (660, 732)], label="Đọc vết hậu kiểm", label_pos=(768, 745), font_size=10)
 
     return svg
 
@@ -1246,22 +1339,22 @@ def build_hinh_3_5a() -> SvgBuilder:
     svg.ortho_arrow([(385, 168), (200, 168)], label="F4: Cookie phiên &\nquyền vai trò", label_pos=(292, 194), font_size=10)
 
     # Flows F11, F12 distributed across 1.2, 1.3, 1.4
-    svg.ortho_arrow([(115, 385), (115, 258), (385, 258)], label="F11a: Thông tin nhân sự", label_pos=(280, 258), font_size=10)
-    svg.ortho_arrow([(385, 292), (150, 292), (150, 385)], label="F12a: KQ cập nhật NV", label_pos=(280, 292), font_size=10)
+    svg.ortho_arrow([(115, 385), (115, 258), (385, 258)], label="F11a: Thông tin nhân sự", label_pos=(268, 244), font_size=10)
+    svg.ortho_arrow([(385, 292), (150, 292), (150, 385)], label="F12a: KQ cập nhật NV", label_pos=(268, 306), font_size=10)
 
     svg.ortho_arrow([(200, 405), (385, 405)], label="F11b: Sức chứa & PCCC", label_pos=(292, 388), font_size=10)
     svg.ortho_arrow([(385, 435), (200, 435)], label="F12b: Trạng thái bãi xe", label_pos=(292, 452), font_size=10)
 
-    svg.ortho_arrow([(115, 457), (115, 520), (385, 520)], label="F11c: Cấu hình cổng, loại xe", label_pos=(272, 520), font_size=10)
-    svg.ortho_arrow([(385, 554), (82, 554), (82, 457)], label="F12c: KQ lưu cổng, loại xe", label_pos=(262, 554), font_size=10)
+    svg.ortho_arrow([(115, 457), (115, 520), (385, 520)], label="F11c: Cấu hình cổng, loại xe", label_pos=(268, 506), font_size=10)
+    svg.ortho_arrow([(385, 554), (82, 554), (82, 457)], label="F12c: KQ lưu cổng, loại xe", label_pos=(258, 568), font_size=10)
 
     # Store connections
     svg.ortho_arrow([(825, 155), (630, 155)], label="Đọc MatKhauBam, VaiTro", label_pos=(728, 136), font_size=10)
-    svg.ortho_arrow([(630, 273), (755, 273), (755, 175), (825, 175)], label="EXEC NhanVien_*", label_pos=(725, 235), bidir=True, font_size=10)
+    svg.ortho_arrow([(630, 273), (755, 273), (755, 175), (825, 175)], label="EXEC NhanVien_*", label_pos=(692, 259), bidir=True, font_size=10)
     svg.ortho_arrow([(630, 402), (825, 402)], label="EXEC KhuVucBaiXe_*", label_pos=(728, 384), bidir=True, font_size=10)
-    svg.ortho_arrow([(825, 415), (755, 415), (755, 495), (630, 495)], label="Đọc MaKhuVuc", label_pos=(725, 455), font_size=10)
-    svg.ortho_arrow([(630, 512), (778, 512), (778, 492), (825, 492)], label="EXEC CongKiemSoat_*", label_pos=(728, 512), bidir=True, font_size=10)
-    svg.ortho_arrow([(630, 558), (825, 558)], label="EXEC LoaiPhuongTien_*", label_pos=(728, 576), bidir=True, font_size=10)
+    svg.ortho_arrow([(825, 415), (755, 415), (755, 495), (630, 495)], label="Đọc MaKhuVuc", label_pos=(692, 481), font_size=10)
+    svg.ortho_arrow([(630, 514), (778, 514), (778, 492), (825, 492)], label="EXEC CongKiemSoat_*", label_pos=(704, 528), bidir=True, font_size=10)
+    svg.ortho_arrow([(630, 558), (825, 558)], label="EXEC LoaiPhuongTien_*", label_pos=(728, 574), bidir=True, font_size=10)
     return svg
 
 
@@ -1411,14 +1504,14 @@ def build_hinh_3_5d() -> SvgBuilder:
     svg.ortho_arrow([(385, 174), (195, 174)], label="F6: Bảng nhật ký & chi tiết", label_pos=(290, 193), font_size=10)
 
     # An ninh PCCC F8 & F10
-    svg.ortho_arrow([(95, 435), (95, 268), (385, 268)], label="F8a: Ngày & ngưỡng/giờ", label_pos=(268, 250), font_size=10)
-    svg.ortho_arrow([(385, 304), (132, 304), (132, 435)], label="F10a: Biểu đồ 24h & PCCC", label_pos=(272, 304), font_size=10)
-    svg.ortho_arrow([(165, 435), (165, 220), (385, 220), (385, 185)], label="Xuất tệp CSV", label_pos=(278, 220), bidir=True, font_size=10)
+    svg.ortho_arrow([(95, 435), (95, 268), (385, 268)], label="F8a: Ngày & ngưỡng/giờ", label_pos=(268, 255), font_size=10)
+    svg.ortho_arrow([(385, 304), (132, 304), (132, 435)], label="F10a: Biểu đồ 24h & PCCC", label_pos=(268, 318), font_size=10)
+    svg.ortho_arrow([(165, 435), (165, 220), (385, 220), (385, 185)], label="Xuất tệp CSV", label_pos=(275, 233), bidir=True, font_size=10)
 
     svg.ortho_arrow([(195, 452), (385, 452)], label="F8b: Giờ quá hạn /\nlọc vết sửa tay", label_pos=(290, 426), font_size=10)
     svg.ortho_arrow([(385, 482), (195, 482)], label="F10b: DS quá hạn,\nbất thường & Audit", label_pos=(290, 506), font_size=10)
 
-    svg.ortho_arrow([(115, 511), (115, 560), (385, 560)], label="F8c: Bật/tắt Tiền xử lý, FSM", label_pos=(275, 560), font_size=10)
+    svg.ortho_arrow([(115, 511), (115, 560), (385, 560)], label="F8c: Bật/tắt Tiền xử lý, FSM", label_pos=(268, 546), font_size=10)
     svg.ortho_arrow([(385, 598), (72, 598), (72, 511)], label="F10c: KQ 15 ảnh mẫu & CER", label_pos=(265, 616), font_size=10)
 
     # Data Store Reads
@@ -1426,12 +1519,12 @@ def build_hinh_3_5d() -> SvgBuilder:
     svg.ortho_arrow([(845, 150), (705, 150), (705, 574), (640, 574)], arrow_end=True)
     svg.ortho_arrow([(705, 286), (640, 286)], arrow_end=True)
     svg.ortho_arrow([(705, 415), (640, 415)], arrow_end=True)
-    svg.ortho_arrow([(845, 267), (745, 267), (745, 308), (640, 308)], label="Đọc sức chứa & số xe điện", label_pos=(750, 250), font_size=10)
+    svg.ortho_arrow([(845, 267), (745, 267), (745, 308), (640, 308)], label="Đọc sức chứa & số xe điện", label_pos=(742, 322), font_size=10)
     svg.ortho_arrow([(845, 351), (770, 351), (770, 162), (640, 162)], arrow_end=True)
     svg.ortho_arrow([(845, 427), (770, 427), (770, 351)], arrow_end=False)
-    svg.ortho_arrow([(845, 503), (788, 503), (788, 438), (640, 438)], label="Chủ xe & SĐT liên hệ", label_pos=(756, 484), font_size=10)
+    svg.ortho_arrow([(845, 503), (788, 503), (788, 438), (640, 438)], label="Chủ xe & SĐT liên hệ", label_pos=(716, 449), font_size=9.5)
     svg.ortho_arrow([(845, 577), (770, 577), (770, 427)], arrow_end=False)
-    svg.ortho_arrow([(845, 651), (730, 651), (730, 462), (640, 462)], label="LichSuSuaBienSo_DS", label_pos=(756, 632), font_size=10)
+    svg.ortho_arrow([(845, 651), (730, 651), (730, 468), (640, 468)], label="LichSuSuaBienSo_DS", label_pos=(788, 665), font_size=10)
     return svg
 
 
@@ -1608,192 +1701,172 @@ def build_hinh_3_6_cdm_merise() -> SvgBuilder:
 def build_hinh_3_7_erd_vatly() -> SvgBuilder:
     svg = SvgBuilder(
         1076,
-        980,
+        965,
         "HÌNH 3.7. LƯỢC ĐỒ QUAN HỆ VẬT LÝ (PHYSICAL ERD - MS SQL SERVER 2025: DB_NhanDienBienSo)",
-        "08 bảng chuẩn 3NF/BCNF, kiểu dữ liệu T-SQL chính xác, khóa chính [PK], khóa ngoại [FK] và 10 liên kết 1 - ∞",
+        "08 bảng chuẩn 3NF/BCNF, kiểu dữ liệu T-SQL chính xác, khóa chính [PK], khóa ngoại [FK] và 10 liên kết key - ∞",
     )
 
-    # Left Column Tables (x=26, w=298)
+    # Left Column Tables (x=30, w=282)
     _, y_kv = svg.ssms_table(
-        26,
-        90,
-        298,
+        30,
+        56,
+        282,
         "KhuVucBaiXe",
         [
-            ("PK", "MaKhuVuc", "VARCHAR(10) NN"),
-            ("UQ", "TenKhuVuc", "NVARCHAR(100) NN"),
-            ("", "SucChuaQuyDoi", "SMALLINT NN"),
-            ("", "GioiHanXeDienPCCC", "SMALLINT NN"),
-            ("", "SoChoDangChiem", "SMALLINT NN"),
-            ("", "SoXeDienDangDo", "SMALLINT NN"),
-            ("", "TrangThaiKhuVuc", "TINYINT NN"),
+            ("PK", "MaKhuVuc", "varchar(10)"),
+            ("", "TenKhuVuc", "nvarchar(100)"),
+            ("", "SucChuaQuyDoi", "smallint"),
+            ("", "GioiHanXeDienPCCC", "smallint"),
+            ("", "SoChoDangChiem", "smallint"),
+            ("", "SoXeDienDangDo", "smallint"),
+            ("", "TrangThaiKhuVuc", "tinyint"),
         ],
     )
 
     _, y_nv = svg.ssms_table(
-        26,
-        345,
-        298,
+        30,
+        320,
+        282,
         "NhanVien",
         [
-            ("PK", "MaNV", "VARCHAR(10) NN"),
-            ("", "HoTen", "NVARCHAR(80) NN"),
-            ("UQ", "DienThoai", "VARCHAR(15) NN"),
-            ("", "Email", "VARCHAR(100) NULL"),
-            ("UQ", "TenDangNhap", "VARCHAR(40) NN"),
-            ("", "MatKhauBam", "VARCHAR(128) NN"),
-            ("", "VaiTro", "TINYINT NN"),
-            ("", "TrangThaiLamViec", "BIT NN"),
+            ("PK", "MaNV", "varchar(10)"),
+            ("", "HoTen", "nvarchar(80)"),
+            ("", "DienThoai", "varchar(15)"),
+            ("", "Email", "varchar(100)"),
+            ("", "TenDangNhap", "varchar(40)"),
+            ("", "MatKhauBam", "varchar(128)"),
+            ("", "VaiTro", "tinyint"),
+            ("", "TrangThaiLamViec", "bit"),
         ],
     )
 
     _, y_dsd = svg.ssms_table(
-        26,
-        655,
-        298,
+        30,
+        625,
+        282,
         "DanhSachDen",
         [
-            ("PK", "MaDSDen", "INT IDENTITY NN"),
-            ("UQ", "BienSoCanhBao", "VARCHAR(15) NN"),
-            ("", "MucDoCanhBao", "TINYINT NN"),
-            ("", "LyDoDuaVao", "NVARCHAR(255) NN"),
-            ("", "NgayCapNhat", "DATETIME2(0) NN"),
-            ("", "DangKichHoat", "BIT NN"),
-            ("FK", "MaNVTao", "VARCHAR(10) NN"),
+            ("PK", "MaDSDen", "int"),
+            ("", "BienSoCanhBao", "varchar(15)"),
+            ("", "MucDoCanhBao", "tinyint"),
+            ("", "LyDoDuaVao", "nvarchar(255)"),
+            ("", "NgayCapNhat", "datetime2(0)"),
+            ("", "DangKichHoat", "bit"),
+            ("FK", "MaNVTao", "varchar(10)"),
         ],
     )
 
-    # Center Column Tables (x=386, w=310)
+    # Center Column Tables (x=388, w=298)
     _, y_cong = svg.ssms_table(
-        386,
-        90,
-        310,
+        388,
+        56,
+        298,
         "CongKiemSoat",
         [
-            ("PK", "MaCong", "VARCHAR(10) NN"),
-            ("", "TenCong", "NVARCHAR(100) NN"),
-            ("", "HuongLan", "TINYINT NN"),
-            ("", "DiaChiLuonCamera", "VARCHAR(255) NN"),
-            ("", "TrangThaiHoatDong", "TINYINT NN"),
-            ("FK", "MaKhuVuc", "VARCHAR(10) NN"),
+            ("PK", "MaCong", "varchar(10)"),
+            ("", "TenCong", "nvarchar(100)"),
+            ("", "HuongLan", "tinyint"),
+            ("", "DiaChiLuonCamera", "varchar(255)"),
+            ("", "TrangThaiHoatDong", "tinyint"),
+            ("FK", "MaKhuVuc", "varchar(10)"),
         ],
     )
 
     _, y_nk = svg.ssms_table(
-        386,
-        300,
-        310,
+        388,
+        262,
+        298,
         "NhatKyVaoRa",
         [
-            ("PK", "MaNhatKy", "BIGINT IDENTITY NN"),
-            ("", "HuongVaoRa", "TINYINT NN"),
-            ("", "ThoiGianQuaCong", "DATETIME2(0) NN"),
-            ("", "BienSoOCRGoc", "VARCHAR(15) NULL"),
-            ("", "BienSoHauXuLy", "VARCHAR(15) NULL"),
-            ("", "BienSoChinhThuc", "VARCHAR(15) NN"),
-            ("", "DoTinCayOCR", "DECIMAL(5,2) NN"),
-            ("", "DieuKienAnh", "TINYINT NN"),
-            ("", "DoTreXuLyMs", "SMALLINT NN"),
-            ("", "LoaiNhienLieu", "TINYINT NN"),
-            ("", "MauXeNhanDien", "NVARCHAR(30) NULL"),
-            ("", "DuongDanAnhToanCanh", "VARCHAR(255) NN"),
-            ("", "DuongDanAnhBienSo", "VARCHAR(255) NULL"),
-            ("", "TrangThaiLuot", "TINYINT NN"),
-            ("", "CoCanhBao", "TINYINT NN"),
-            ("", "DaSuaTay", "BIT NN"),
-            ("FK", "MaLuotVaoLienKet", "BIGINT NULL"),
-            ("FK", "MaCong", "VARCHAR(10) NN"),
-            ("FK", "MaLoaiPT", "VARCHAR(10) NN"),
-            ("FK", "MaNVTruc", "VARCHAR(10) NN"),
-            ("FK", "MaPTDangKy", "INT NULL"),
+            ("PK", "MaNhatKy", "bigint"),
+            ("", "HuongVaoRa", "tinyint"),
+            ("", "ThoiGianQuaCong", "datetime2(0)"),
+            ("", "BienSoOCRGoc", "varchar(15)"),
+            ("", "BienSoHauXuLy", "varchar(15)"),
+            ("", "BienSoChinhThuc", "varchar(15)"),
+            ("", "DoTinCayOCR", "decimal(5,2)"),
+            ("", "DieuKienAnh", "tinyint"),
+            ("", "DoTreXuLyMs", "smallint"),
+            ("", "LoaiNhienLieu", "tinyint"),
+            ("", "MauXeNhanDien", "nvarchar(30)"),
+            ("", "DuongDanAnhToanCanh", "varchar(255)"),
+            ("", "DuongDanAnhBienSo", "varchar(255)"),
+            ("", "TrangThaiLuot", "tinyint"),
+            ("", "CoCanhBao", "tinyint"),
+            ("", "DaSuaTay", "bit"),
+            ("FK", "MaLuotVaoLienKet", "bigint"),
+            ("FK", "MaCong", "varchar(10)"),
+            ("FK", "MaLoaiPT", "varchar(10)"),
+            ("FK", "MaNVTruc", "varchar(10)"),
+            ("FK", "MaPTDangKy", "int"),
         ],
     )
 
     _, y_ls = svg.ssms_table(
-        386,
-        742,
-        310,
+        388,
+        724,
+        298,
         "LichSuSuaBienSo",
         [
-            ("PK", "MaLichSuSua", "BIGINT IDENTITY NN"),
-            ("FK", "MaNhatKy", "BIGINT NN"),
-            ("", "BienSoTruocSua", "VARCHAR(15) NN"),
-            ("", "BienSoSauSua", "VARCHAR(15) NN"),
-            ("", "LyDoSua", "NVARCHAR(200) NN"),
-            ("", "ThoiGianSua", "DATETIME2(0) NN"),
-            ("", "ThoiGianThaoTacGiay", "TINYINT NULL"),
-            ("FK", "MaNVSua", "VARCHAR(10) NN"),
+            ("PK", "MaLichSuSua", "bigint"),
+            ("FK", "MaNhatKy", "bigint"),
+            ("", "BienSoTruocSua", "varchar(15)"),
+            ("", "BienSoSauSua", "varchar(15)"),
+            ("", "LyDoSua", "nvarchar(200)"),
+            ("", "ThoiGianSua", "datetime2(0)"),
+            ("", "ThoiGianThaoTacGiay", "tinyint"),
+            ("FK", "MaNVSua", "varchar(10)"),
         ],
     )
 
-    # Right Column Tables (x=754, w=296)
+    # Right Column Tables (x=762, w=282)
     _, y_lpt = svg.ssms_table(
-        754,
-        90,
-        296,
+        762,
+        56,
+        282,
         "LoaiPhuongTien",
         [
-            ("PK", "MaLoaiPT", "VARCHAR(10) NN"),
-            ("UQ", "TenLoaiPT", "NVARCHAR(60) NN"),
-            ("", "SoDongBienMacDinh", "TINYINT NN"),
-            ("", "HeSoChiemCho", "TINYINT NN"),
-            ("", "MoTa", "NVARCHAR(200) NULL"),
+            ("PK", "MaLoaiPT", "varchar(10)"),
+            ("", "TenLoaiPT", "nvarchar(60)"),
+            ("", "SoDongBienMacDinh", "tinyint"),
+            ("", "HeSoChiemCho", "tinyint"),
+            ("", "MoTa", "nvarchar(200)"),
         ],
     )
 
     _, y_pt = svg.ssms_table(
-        754,
-        345,
-        296,
+        762,
+        355,
+        282,
         "PhuongTienDangKy",
         [
-            ("PK", "MaPT", "INT IDENTITY NN"),
-            ("UQ", "BienSoDangKy", "VARCHAR(15) NN"),
-            ("", "DinhDangBien", "TINYINT NN"),
-            ("", "HoTenNguoiDangKy", "NVARCHAR(80) NN"),
-            ("", "MaSoDinhDanh", "VARCHAR(20) NN"),
-            ("", "DienThoaiLienHe", "VARCHAR(15) NN"),
-            ("", "MauSacDangKy", "NVARCHAR(30) NN"),
-            ("", "NhanHieuXe", "NVARCHAR(50) NULL"),
-            ("", "LoaiNhienLieu", "TINYINT NN"),
-            ("", "NgayHieuLuc", "DATE NN"),
-            ("", "NgayHetHan", "DATE NULL"),
-            ("", "TrangThaiDangKy", "TINYINT NN"),
-            ("FK", "MaLoaiPT", "VARCHAR(10) NN"),
+            ("PK", "MaPT", "int"),
+            ("", "BienSoDangKy", "varchar(15)"),
+            ("", "DinhDangBien", "tinyint"),
+            ("", "HoTenNguoiDangKy", "nvarchar(80)"),
+            ("", "MaSoDinhDanh", "varchar(20)"),
+            ("", "DienThoaiLienHe", "varchar(15)"),
+            ("", "MauSacDangKy", "nvarchar(30)"),
+            ("", "NhanHieuXe", "nvarchar(50)"),
+            ("", "LoaiNhienLieu", "tinyint"),
+            ("", "NgayHieuLuc", "date"),
+            ("", "NgayHetHan", "date"),
+            ("", "TrangThaiDangKy", "tinyint"),
+            ("FK", "MaLoaiPT", "varchar(10)"),
         ],
     )
 
-    # Legend box at bottom-right
-    svg.rect_box(
-        754,
-        742,
-        296,
-        175,
-        [
-            "PK : Khóa chính (Primary Key)",
-            "FK : Khóa ngoại (Foreign Key)",
-            "UQ : Ràng buộc duy nhất (UNIQUE)",
-            "NN : NOT NULL (Bắt buộc nhập)",
-            "1 -< ∞ : Quan hệ Một - Nhiều (10 FK)",
-            "Chỉ mục: 03 B+Tree Covering Index",
-            "         + 01 Filtered Index (DS đen)",
-        ],
-        header="Chú giải ký hiệu lược đồ vật lý",
-        font_size=11,
-        align_left=True,
-    )
-
-    # 10 Exact Foreign Key Crow's-Foot Connectors
-    svg.fk_crows_foot([(324, y_kv["MaKhuVuc"]), (355, y_kv["MaKhuVuc"]), (355, y_cong["MaKhuVuc"]), (386, y_cong["MaKhuVuc"])], "R", "L")
-    svg.fk_crows_foot([(386, y_cong["MaCong"]), (367, y_cong["MaCong"]), (367, y_nk["MaCong"]), (386, y_nk["MaCong"])], "L", "L")
-    svg.fk_crows_foot([(324, y_nv["MaNV"]), (344, y_nv["MaNV"]), (344, y_nk["MaNVTruc"]), (386, y_nk["MaNVTruc"])], "R", "L")
-    svg.fk_crows_foot([(26, y_nv["MaNV"]), (14, y_nv["MaNV"]), (14, y_dsd["MaNVTao"]), (26, y_dsd["MaNVTao"])], "L", "L")
-    svg.fk_crows_foot([(324, y_nv["MaNV"] + 6), (336, y_nv["MaNV"] + 6), (336, y_ls["MaNVSua"]), (386, y_ls["MaNVSua"])], "R", "L")
-    svg.fk_crows_foot([(386, y_nk["MaNhatKy"]), (375, y_nk["MaNhatKy"]), (375, y_ls["MaNhatKy"]), (386, y_ls["MaNhatKy"])], "L", "L")
-    svg.fk_crows_foot([(696, y_nk["MaNhatKy"]), (712, y_nk["MaNhatKy"]), (712, y_nk["MaLuotVaoLienKet"]), (696, y_nk["MaLuotVaoLienKet"])], "R", "R")
-    svg.fk_crows_foot([(754, y_lpt["MaLoaiPT"]), (726, y_lpt["MaLoaiPT"]), (726, y_nk["MaLoaiPT"]), (696, y_nk["MaLoaiPT"])], "L", "R")
-    svg.fk_crows_foot([(1050, y_lpt["MaLoaiPT"]), (1062, y_lpt["MaLoaiPT"]), (1062, y_pt["MaLoaiPT"]), (1050, y_pt["MaLoaiPT"])], "R", "R")
-    svg.fk_crows_foot([(754, y_pt["MaPT"]), (740, y_pt["MaPT"]), (740, y_nk["MaPTDangKy"]), (696, y_nk["MaPTDangKy"])], "L", "R")
+    # 10 Authentic SSMS Key - Infinity Foreign-Key Connectors (zero legend box, clean orthogonal channels)
+    svg.fk_crows_foot([(312, y_kv["MaKhuVuc"]), (350, y_kv["MaKhuVuc"]), (350, y_cong["MaKhuVuc"]), (388, y_cong["MaKhuVuc"])], "R", "L")
+    svg.fk_crows_foot([(388, y_cong["MaCong"]), (368, y_cong["MaCong"]), (368, y_nk["MaCong"]), (388, y_nk["MaCong"])], "L", "L")
+    svg.fk_crows_foot([(312, y_nv["MaNV"]), (346, y_nv["MaNV"]), (346, y_nk["MaNVTruc"]), (388, y_nk["MaNVTruc"])], "R", "L")
+    svg.fk_crows_foot([(30, y_nv["MaNV"]), (14, y_nv["MaNV"]), (14, y_dsd["MaNVTao"]), (30, y_dsd["MaNVTao"])], "L", "L")
+    svg.fk_crows_foot([(312, y_nv["MaNV"] + 7), (334, y_nv["MaNV"] + 7), (334, y_ls["MaNVSua"]), (388, y_ls["MaNVSua"])], "R", "L")
+    svg.fk_crows_foot([(388, y_nk["MaNhatKy"]), (372, y_nk["MaNhatKy"]), (372, y_ls["MaNhatKy"]), (388, y_ls["MaNhatKy"])], "L", "L")
+    svg.fk_crows_foot([(686, y_nk["MaNhatKy"]), (706, y_nk["MaNhatKy"]), (706, y_nk["MaLuotVaoLienKet"]), (686, y_nk["MaLuotVaoLienKet"])], "R", "R")
+    svg.fk_crows_foot([(762, y_lpt["MaLoaiPT"]), (726, y_lpt["MaLoaiPT"]), (726, y_nk["MaLoaiPT"]), (686, y_nk["MaLoaiPT"])], "L", "R")
+    svg.fk_crows_foot([(1044, y_lpt["MaLoaiPT"]), (1060, y_lpt["MaLoaiPT"]), (1060, y_pt["MaLoaiPT"]), (1044, y_pt["MaLoaiPT"])], "R", "R")
+    svg.fk_crows_foot([(762, y_pt["MaPT"]), (742, y_pt["MaPT"]), (742, y_nk["MaPTDangKy"]), (686, y_nk["MaPTDangKy"])], "L", "R")
 
     return svg
 

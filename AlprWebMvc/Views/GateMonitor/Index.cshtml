@@ -12,7 +12,7 @@
 }
 
 <div class="d-flex justify-content-between align-items-center mb-3">
-    <h5 class="mb-0 fw-bold">MÀN HÌNH 1: GIÁM SÁT TRỰC CỔNG &amp; NHẬN DIỆN BIỂN SỐ</h5>
+    <h5 class="mb-0 fw-bold">GIÁM SÁT TRỰC CỔNG &amp; NHẬN DIỆN BIỂN SỐ</h5>
     <div class="d-flex gap-2 align-items-center">
         <span class="badge @(Model.AiOnline ? "bg-success" : "bg-danger")">
             Python AI (127.0.0.1:8000): @(Model.AiOnline ? "ONLINE" : "OFFLINE")
@@ -57,7 +57,7 @@
                     </div>
                     <div class="row g-2 mb-2">
                         <div class="col-md-6">
-                            <label class="form-label small fw-semibold">Nguồn động lực (PCCC)</label>
+                            <label class="form-label small fw-semibold">Nguồn động lực (mặc định xe vãng lai)</label>
                             <select name="loaiNhienLieu" class="form-select form-select-sm">
                                 <option value="1" selected="@(Model.SelectedLoaiNhienLieu == 1)">1 - Xe xăng/dầu (ICE)</option>
                                 <option value="2" selected="@(Model.SelectedLoaiNhienLieu == 2)">2 - Xe điện (EV - PCCC)</option>

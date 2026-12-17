@@ -56,7 +56,7 @@ try {
             $refLogical = 0
             foreach ($line in ($tocText -split "`r")) {
                 $clean = $line.Trim()
-                if ($clean -match '^(DANH M\u1EE4C|PH\u1EA6N M\u1EDE \u0110\u1EA6U|CH\u01AF\u01A0NG \d|T\u00C0I LI\u1EC6U THAM KH\u1EA2O|PH\u1EE4 L\u1EE4C [ABC])') {
+                if ($clean -match '^(DANH M\u1EE4C|PH\u1EA6N M\u1EDE \u0110\u1EA6U|CH\u01AF\u01A0NG \d|T\u00C0I LI\u1EC6U THAM KH\u1EA2O|PH\u1EE4 L\u1EE4C [123ABC])') {
                     Write-Host "  $clean"
                     if ($clean -match '^CH\u01AF\u01A0NG 1\..*\t(\d+)$') { $ch1Logical = [int]$Matches[1] }
                     if ($clean -match '^T\u00C0I LI\u1EC6U THAM KH\u1EA2O.*\t(\d+)$') { $refLogical = [int]$Matches[1] }

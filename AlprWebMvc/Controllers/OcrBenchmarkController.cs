@@ -24,7 +24,7 @@ public class OcrBenchmarkController : Controller
         new() { Pair = "8 ↔ B", Nguyenhan = "Hai vòng kín, nét cong giống nhau khi ảnh nhiễu", BienPhapKhacPhuc = "Ép ký tự theo vị trí số/chữ + Levenshtein DP với danh sách xe đang trong bãi" },
         new() { Pair = "V ↔ Y", Nguyenhan = "Nét chéo hội tụ, mất nét dọc khi thiếu sáng", BienPhapKhacPhuc = "Hậu xử lý theo series biển hợp lệ (TT24/2023)" },
         new() { Pair = "5 ↔ S", Nguyenhan = "Đường cong tương tự khi ảnh nghiêng", BienPhapKhacPhuc = "Ràng buộc theo ngữ pháp biển số VN" },
-        new() { Pair = "3 ↔ 8", Nguyenhan = "Nét hở bên trái bị nhiễu thành khép kín", BienPhapKhacPhuc = "Tiền xử lý tăng tương phản + đối sánh Levenshtein" },
+        new() { Pair = "3 ↔ 8", Nguyenhan = "Nét hở bên trái bị nhiễu thành khép kín", BienPhapKhacPhuc = "Gợi ý xấp xỉ Levenshtein (d <= 2) từ xe đang đỗ kết hợp hậu kiểm sửa tay" },
     };
 
     private async Task<OcrBenchmarkPageViewModel> BuildAsync(bool pre, bool fsm, bool mask, AiBenchmarkResponse? result, string? error)

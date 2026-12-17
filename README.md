@@ -57,12 +57,12 @@ Truy cập `http://127.0.0.1:5000/Account/Login` và sử dụng một trong ba 
 
 ### 2.5. Bước 4 - Quy trình vận hành thực tế trên giao diện Web
 1. **Nhận diện ảnh tĩnh hoặc tệp video tại cổng (`/GateMonitor`):**
-   - Chọn làn cổng (`CONG01..CONG05`), hướng (`1 - Lượt VÀO` hoặc `2 - Lượt RA`), nguồn động lực (`Xe xăng` / `Xe điện EV`) và công tắc `Tiền xử lý`, `FSM biển VN`.
+   - Chọn làn cổng (`CONG01..CONG05`), hướng (`1 - Lượt VÀO` hoặc `2 - Lượt RA`), mục `Nguồn động lực (mặc định xe vãng lai)` (với xe đăng ký nội bộ đang còn hiệu lực trong `PhuongTienDangKy`, hệ thống tự động lấy `LoaiNhienLieu` xăng/điện EV đã đăng ký) và công tắc `Tiền xử lý`, `FSM biển VN`.
    - Chọn tệp ảnh (`.jpg, .png`) hoặc đoạn video cổng (`.mp4, .avi, .mov`, ví dụ `datasets\bo_anh_test_4_dieu_kien\demo_gate_clip.mp4`) rồi nhấn **Nhận diện & Lưu SQL**.
    - Với tệp video, hệ thống tự động lấy mẫu ~3 FPS qua `FrameRingBuffer`, gom các khung hình trùng xe trong cửa sổ 7 giây bằng `PlateSessionCooldownFilter`, ghi từng lượt xe đã gộp qua `sp_GhiNhanVaDoiSanhVaoRa` và hiển thị huy hiệu tóm tắt số khung lấy mẫu sang số lượt xe thực tế.
 2. **Sửa biển số thủ công nhanh & Hậu kiểm vết kiểm toán (`Alt+1..3` -> `LichSuSuaBienSo`):**
    - Khi gặp ca biển số bám bùn, che khuất hoặc cảnh báo lệch lượt, nhấn phím tắt `Alt+1`, `Alt+2`, `Alt+3` để chọn ứng viên gợi ý Levenshtein hoặc nhập biển số đúng kèm lý do rồi nhấn `Enter` (**Lưu sửa tay**).
-   - Thủ tục `sp_SuaBienSoThuCong` và Trigger `trg_DongBoSuaBienSoThuCong` tự động cập nhật `BienSoChinhThuc`, bật cờ `DaSuaTay = 1`, lưu số giây thao tác thật và khóa vết kiểm toán bất biến (đối chiếu tại `/NhatKyVaoRas/AuditLog`).
+   - Thủ tục `sp_SuaBienSoThuCong` và Trigger `trg_DongBoSuaBienSoThuCong` tự động cập nhật `BienSoChinhThuc`, bật cờ `DaSuaTay = 1`, lưu số giây thao tác thật và lưu ở chế độ chỉ đọc đối với ca trực (khóa sửa, xóa bằng lệnh `DENY`, đối chiếu tại `/NhatKyVaoRas/AuditLog`).
 3. **Tra cứu nhật ký theo biển số và khoảng thời gian (`/NhatKyVaoRas`):**
    - Nhập từ khóa biển số (kết hợp tích chọn **Tìm mờ Levenshtein `d <= 2`** nếu chỉ nhớ gần đúng), chọn mốc **Từ thời gian** và **Đến thời gian**, hướng hoặc mã cảnh báo rồi nhấn **Lọc kết quả** (nhấn **Xóa lọc** để đặt lại toàn bộ).
    - Nhấn **Chi tiết** trên từng dòng để mở hộp thoại xem song song ảnh lúc vào - ảnh hiện tại cùng lịch sử sửa tay, hoặc nhấn **Xuất CSV** để tải báo cáo UTF-8 theo bộ lọc đang chọn.

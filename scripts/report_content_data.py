@@ -153,7 +153,7 @@ TABLE_1_3_BOM = {
         ["3", "Thiết bị chuyển mạch Switch PoE 4+2 cổng", "Cấp nguồn và truyền luồng hình ảnh qua cáp mạng Cat6 từ 2 làn cổng về bốt trực", "01", "850.000", "850.000"],
         ["4", "Đèn pha LED trợ sáng góc hẹp ban đêm", "20W ánh sáng trắng 5000K lắp chéo 30 độ hạn chế lóa phản quang mặt biển số", "02", "250.000", "500.000"],
         ["5", "Trụ đỡ camera, hộp kỹ thuật & cáp Cat6", "Ống thép mạ kẽm cao 1,4m, hộp nguồn IP65, 50m cáp Cat6 ngoài trời và phụ kiện", "01", "1.150.000", "1.150.000"],
-        ["6", "Nền tảng phần mềm hệ thống", "ASP.NET Core MVC (.NET 10), EF Core 10, Python 3.11 FastAPI, ONNX Runtime CPU, SQL Server 2025 Developer", "01", "0", "0"],
+        ["6", "Nền tảng phần mềm hệ thống", "ASP.NET Core MVC (.NET 10), EF Core 10, Python 3.11 FastAPI, ONNX Runtime CPU, SQL Server 2025 Express Edition (vận hành miễn phí tới 10 GB; bản Developer dùng phát triển)", "01", "0", "0"],
         ["", "TỔNG CỘNG CHI PHÍ DỰ KIẾN", "Giảm chi phí đầu tư ban đầu nhờ không dùng cổng thẻ từ RFID và máy chủ GPU rời", "", "", "14.700.000"],
     ],
 }
@@ -225,7 +225,7 @@ TABLE_3_2_BUSINESS_RULES = {
         ["BR-02", "Chuỗi biển số lưu trữ đối sánh được chuẩn hóa song song theo Thông tư 58/2020/TT-BCA và Thông tư 24/2023/TT-BCA.", "VnPlateFsmPostProcessor, fn_ChuanHoaChuoiBienSo"],
         ["BR-03", "Tách riêng 3 cột BienSoOCRGoc, BienSoHauXuLy và BienSoChinhThuc trên từng dòng nhật ký để đo sai số trước và sau FSM.", "Bảng NhatKyVaoRa, sp_ThongKeSaiSoOCRTheoDieuKienAnh"],
         ["BR-04", "Chặn xe vào khi khu vực bãi tạm đóng bảo trì (TrangThaiKhuVuc = 0) hoặc vượt sức chứa quy đổi SucChuaQuyDoi.", "Trigger trg_KiemTraSucChuaVaCapNhatBaiXe"],
-        ["BR-05", "Đếm riêng xe điện lưu trú và bật cảnh báo PCCC (TrangThaiKhuVuc = 2) khi chạm định mức GioiHanXeDienPCCC.", "Trigger trg_KiemTraSucChuaVaCapNhatBaiXe, sp_ThongKeKhungGioQuaTaiVaPCCC"],
+        ["BR-05", "Xe nội bộ tự động lấy LoaiNhienLieu (xăng/điện EV) từ PhuongTienDangKy (xe vãng lai theo chọn mặc định/seri EV); đếm riêng xe điện và bật cảnh báo PCCC (TrangThaiKhuVuc = 2) khi chạm GioiHanXeDienPCCC.", "GateMonitorController, sp_GhiNhanVaDoiSanhVaoRa, trg_KiemTraSucChuaVaCapNhatBaiXe"],
         ["BR-06", "Cảnh báo Anti-Passback (CoCanhBao = 2) khi biển số vào mới lúc lượt vào cũ chưa đóng, hoặc ra bãi không có lượt vào.", "sp_GhiNhanVaDoiSanhVaoRa, IX_NhatKyVaoRa_DoiSanhBienSo"],
         ["BR-07", "Đối sánh lớp 3: cảnh báo nghi tráo biển (CoCanhBao = 3) khi loại xe hoặc màu sơn lúc ra khác lúc vào hoặc hồ sơ đăng ký.", "YoloOnnxPlateDetector.extract_core_hsv_color, sp_GhiNhanVaDoiSanhVaoRa"],
         ["BR-08", "Quét danh sách đen khớp chính xác và khớp mờ Levenshtein <= 1; chặn đăng ký xe nội bộ thuộc danh sách đen mức >= 2.", "sp_GhiNhanVaDoiSanhVaoRa, trg_ChanDangKyXeThuocDanhSachDen"],
@@ -381,7 +381,7 @@ TABLE_3_8_BIG_O = {
     "widths": [3.8, 3.2, 2.3, 2.0, 4.7],
     "rows": [
         ["push_frame / pop_latest", "FrameRingBuffer", "O(1)", "O(1)", "Ghi đè ô đệm đơn có khóa luồng Lock, giữ khung hình mới nhất không trễ hàng đợi."],
-        ["update_and_check", "PlateSessionCooldownFilter", "O(1) TB / O(K*L)", "O(K)", "Tra bảng băm biển số kết hợp gộp mờ Levenshtein <= 1 trên K phiên hoạt động trong cửa sổ 7s."],
+        ["update_and_check", "PlateSessionCooldownFilter", "O(1) TB / O(K * L^2)", "O(K)", "Tra bảng băm biển số kết hợp gộp mờ Levenshtein <= 1 trên K phiên hoạt động trong cửa sổ 7s."],
         ["compute_iou", "YoloOnnxPlateDetector", "O(1)", "O(1)", "Tính tỷ số diện tích phần giao trên diện tích phần hợp giữa 2 khung chữ nhật dự đoán."],
         ["greedy_nms", "YoloOnnxPlateDetector", "O(M log M + M^2)", "O(M)", "Sắp xếp M khung vượt ngưỡng 0,35 giảm dần và loại các khung chồng lấp có IoU > 0,45."],
         ["extract_core_hsv_color", "YoloOnnxPlateDetector", "O(W_r * H_r)", "O(W_r * H_r)", "Chuyển vùng thân xe sang HSV và lấy trung vị phân loại 7 màu sơn phục vụ đối sánh lớp 3."],
@@ -426,7 +426,7 @@ TABLE_3_10_OCR_BENCHMARK = {
 }
 
 TABLE_3_11_ABLATION = {
-    "caption": "Bảng 3.11. Kết quả thực nghiệm Ablation 60 lượt đo trên 15 ảnh biển số thực tế và các nhóm biến đổi quang học có kiểm soát",
+    "caption": "Bảng 3.11. Kết quả thực nghiệm Ablation 60 lượt đo trên bộ dữ liệu 04 điều kiện ảnh (datasets/bo_anh_test_4_dieu_kien/)",
     "headers": [
         "Nhóm điều kiện kiểm thử (15 mẫu/nhóm)",
         "Raw OCR (Đúng ký tự / Đúng chuẩn VN / CER)",
@@ -437,32 +437,32 @@ TABLE_3_11_ABLATION = {
     "widths": [3.5, 2.9, 3.0, 3.0, 3.6],
     "rows": [
         [
-            "1. Ảnh biển số thực tế ban ngày đủ sáng",
+            "1. Ban ngày đủ sáng, rõ nét (01_BanNgay)",
             "15/15 (100%) / 0% / 0,00%",
             "15/15 (100%) / 0% / 0,00%",
             "15/15 (100%) / 100% / 0,00%",
-            "15/15 (100%) / 100% / 0,00% / 29,60 ms",
+            "15/15 (100%) / 100% / 0,00% / 42,73 ms",
         ],
         [
-            "2. Biến đổi quang học có kiểm soát: thiếu sáng (gamma 2,3)",
-            "9/15 (60,0%) / 0% / 25,60%",
-            "9/15 (60,0%) / 0% / 25,60%",
-            "9/15 (60,0%) / 60,0% / 25,60%",
-            "9/15 (60,0%) / 60,0% / 25,60% / 52,00 ms",
+            "2. Ban đêm thiếu sáng, gamma 2,3 (02_BanDem)",
+            "11/15 (73,3%) / 0% / 14,40%",
+            "11/15 (73,3%) / 0% / 14,40%",
+            "11/15 (73,3%) / 73,3% / 14,40%",
+            "11/15 (73,3%) / 73,3% / 14,40% / 40,60 ms",
         ],
         [
-            "3. Biến đổi quang học có kiểm soát: ngược sáng, lóa cục bộ",
-            "12/15 (80,0%) / 0% / 12,00%",
-            "12/15 (80,0%) / 0% / 12,00%",
-            "12/15 (80,0%) / 80,0% / 12,00%",
-            "12/15 (80,0%) / 80,0% / 12,00% / 35,67 ms",
+            "3. Biển số xoay nghiêng góc 8,5 độ (03_BienNghieng)",
+            "11/15 (73,3%) / 0% / 16,00%",
+            "10/15 (66,7%) / 0% / 16,80%",
+            "11/15 (73,3%) / 73,3% / 16,00%",
+            "10/15 (66,7%) / 66,7% / 16,80% / 37,60 ms",
         ],
         [
-            "4. Biến đổi quang học có kiểm soát: mờ nghiêng góc 8,5 độ",
-            "10/15 (66,7%) / 0% / 19,20%",
-            "9/15 (60,0%) / 0% / 20,00%",
-            "10/15 (66,7%) / 66,7% / 19,20%",
-            "9/15 (60,0%) / 60,0% / 20,00% / 49,47 ms",
+            "4. Biển số mờ bẩn, che khuất cục bộ (04_BienBan_CheKhuat)",
+            "10/15 (66,7%) / 0% / 15,20%",
+            "10/15 (66,7%) / 0% / 15,20%",
+            "10/15 (66,7%) / 66,7% / 15,20%",
+            "10/15 (66,7%) / 66,7% / 15,20% / 41,00 ms",
         ],
     ],
 }
@@ -518,7 +518,7 @@ REFERENCES_LIST = [
     "[1] Bộ Công an (2020), Thông tư số 58/2020/TT-BCA ngày 16/06/2020 quy định quy trình cấp, thu hồi đăng ký, biển số phương tiện giao thông cơ giới đường bộ.",
     "[2] Bộ Công an (2023), Thông tư số 24/2023/TT-BCA ngày 01/07/2023 quy định về cấp, thu hồi đăng ký, biển số xe cơ giới.",
     "[3] Nguyễn Đức Thuần (2007), Giáo trình Cơ sở dữ liệu, Khoa Công nghệ Thông tin, Trường Đại học Nha Trang.",
-    "[4] Nguyễn Thị Hương Lý (2026), Bài giảng Phân tích và thiết kế hệ thống thông tin, Khoa Công nghệ Thông tin, Trường Đại học Nha Trang.",
+    "[4] Khoa Công nghệ Thông tin, Trường Đại học Nha Trang (2025), Bài giảng Phân tích và thiết kế hệ thống thông tin.",
     "[5] Khoa Công nghệ Thông tin, Trường Đại học Nha Trang (2025), Bài giảng Hệ quản trị cơ sở dữ liệu.",
     "[6] Khoa Công nghệ Thông tin, Trường Đại học Nha Trang (2025), Bài giảng Lập trình hướng đối tượng.",
     "[7] Khoa Công nghệ Thông tin, Trường Đại học Nha Trang (2025), Bài giảng Cấu trúc dữ liệu và giải thuật.",
@@ -530,12 +530,50 @@ REFERENCES_LIST = [
 ]
 
 # ==============================================================================
-# APPENDIX A: FULL COLUMN-BY-COLUMN 8-TABLE SPECIFICATIONS (COMPACT)
+# CHAPTER 4 OFFICIAL CLO1-CLO4 RUBRIC ALIGNMENT TABLE
 # ==============================================================================
 
-APPENDIX_A_TABLES = [
+TABLE_4_1_CLO_RUBRIC = {
+    "caption": "Bảng 4.1. Đối chiếu kết quả thực hiện đồ án với chuẩn đầu ra học phần chính thức (CLO1 đến CLO4)",
+    "headers": ["Mã CLO", "Yêu cầu chuẩn đầu ra học phần của đề tài ALPR", "Kết quả hiện thực & Vị trí minh chứng"],
+    "widths": [1.6, 6.5, 7.9],
+    "rows": [
+        [
+            "CLO1",
+            "Xác định bài toán với đầu vào ảnh hoặc video xe qua cổng; đầu ra gồm chuỗi biển số, thời gian, ảnh chụp và kết quả tra cứu dưới quy chuẩn biển số Việt Nam và điều kiện ngày, đêm, nghiêng, bẩn/che khuất.",
+            "Tiếp nhận ảnh (.jpg, .png) và video cổng (.mp4, .avi, .mov) tại /GateMonitor; xuất biển chuẩn hóa TT58/TT24, thời điểm tới giây, ảnh toàn cảnh, ảnh cắt và kết quả đối sánh 3 lớp, DS đen, Anti-Passback (Chương 1, Mục 3.1, 3.6).",
+        ],
+        [
+            "CLO2",
+            "Thiết kế kiến trúc các mô-đun phát hiện vùng biển số, nhận dạng ký tự OCR, hậu xử lý chuẩn hóa FSM, lưu trữ nhật ký xe vào/ra và giao diện tra cứu theo biển số và thời gian.",
+            "Thiết kế 06 giao diện OOP ABC, CSDL 8 bảng 3NF/BCNF DB_NhanDienBienSo.sql (4 chỉ mục B+Tree, tệp mô hình designs/*.cdm, *.pdm) và trang /NhatKyVaoRas lọc theo biển số (chính xác, Levenshtein d <= 2) và khoảng thời gian tuThoiGian, denThoiGian (Mục 2.4, 3.5, 3.6).",
+        ],
+        [
+            "CLO3",
+            "Cài đặt hoàn chỉnh pipeline nhận diện, kiểm thử độ chính xác và độ trễ xử lý theo từng điều kiện ảnh, hoàn thiện chức năng sửa biển số thủ công và tài liệu hướng dẫn sử dụng.",
+            "Tích hợp FastAPI ONNX CPU (:8000, gộp phiên video ~3 FPS qua FrameRingBuffer & PlateSessionCooldownFilter) với Web .NET 10 (:5000), đạt 21/21 unit tests; kiểm thử 4 điều kiện ảnh + video 02 xe (Mục 3.7); sửa tay Alt+1..3 lưu LichSuSuaBienSo; hướng dẫn tại Phụ lục 3.",
+        ],
+        [
+            "CLO4",
+            "Trình bày báo cáo theo đúng biểu mẫu quy định chung, phân tích phản biện các lỗi nhận dạng OCR và chỉ rõ giới hạn của bước hậu xử lý biển số.",
+            "Báo cáo thống nhất 04 chương theo biểu mẫu chung Khoa CNTT, Trường ĐH Nha Trang; phân tích định lượng lỗi nhầm cùng miền số/chữ (2->7, 3->5, F->G, 1->0), vai trò kép và ngưỡng chọn của tiền xử lý trên ảnh nghiêng cùng phản biện 05 ca biên chỉ rõ giới hạn FSM cú pháp (Mục 3.7.2, 3.7.3, Chương 4).",
+        ],
+    ],
+}
+
+# ==============================================================================
+# APPENDIX 1: DATA DICTIONARY FOR 08 RELATIONAL TABLES (READABLE 11PT, NO LOT FLOODING)
+# ==============================================================================
+
+APPENDIX_1_INTRO = (
+    "Phụ lục này đặc tả từ điển dữ liệu vật lý của 67 thuộc tính thuộc 08 bảng chuẩn hóa 3NF/BCNF trong cơ sở dữ liệu "
+    "DB_NhanDienBienSo trên Microsoft SQL Server 2025 (đồng bộ trực tiếp với kịch bản DB_NhanDienBienSo.sql và tệp mô hình "
+    "vật lý designs/ALPR_Physical_ERD.pdm)."
+)
+
+APPENDIX_1_TABLES = [
     {
-        "caption": "Bảng A.1. Đặc tả các thuộc tính của bảng LoaiPhuongTien (05 cột)",
+        "subheading": "1.1. Bảng LoaiPhuongTien",
         "rows": [
             ["1", "MaLoaiPT", "VARCHAR(10)", "PK, NOT NULL", "Mã loại phương tiện (LP01..LP05)."],
             ["2", "TenLoaiPT", "NVARCHAR(60)", "NOT NULL, UNIQUE", "Tên hiển thị loại phương tiện cơ giới."],
@@ -545,7 +583,7 @@ APPENDIX_A_TABLES = [
         ],
     },
     {
-        "caption": "Bảng A.2. Đặc tả các thuộc tính của bảng KhuVucBaiXe (07 cột)",
+        "subheading": "1.2. Bảng KhuVucBaiXe",
         "rows": [
             ["1", "MaKhuVuc", "VARCHAR(10)", "PK, NOT NULL", "Mã khu vực bãi xe (KV01..KV04)."],
             ["2", "TenKhuVuc", "NVARCHAR(100)", "NOT NULL, UNIQUE", "Tên khu vực bãi đỗ xe trong trường."],
@@ -557,7 +595,7 @@ APPENDIX_A_TABLES = [
         ],
     },
     {
-        "caption": "Bảng A.3. Đặc tả các thuộc tính của bảng CongKiemSoat (06 cột)",
+        "subheading": "1.3. Bảng CongKiemSoat",
         "rows": [
             ["1", "MaCong", "VARCHAR(10)", "PK, NOT NULL", "Mã làn cổng kiểm soát (CONG01..CONG05)."],
             ["2", "TenCong", "NVARCHAR(100)", "NOT NULL", "Tên làn cổng và vị trí trong khuôn viên."],
@@ -568,7 +606,7 @@ APPENDIX_A_TABLES = [
         ],
     },
     {
-        "caption": "Bảng A.4. Đặc tả các thuộc tính của bảng NhanVien (08 cột)",
+        "subheading": "1.4. Bảng NhanVien",
         "rows": [
             ["1", "MaNV", "VARCHAR(10)", "PK, NOT NULL", "Mã định danh nhân sự vận hành (NV01..NV05)."],
             ["2", "HoTen", "NVARCHAR(80)", "NOT NULL", "Họ tên quản trị viên, cán bộ an ninh hoặc bảo vệ."],
@@ -581,7 +619,7 @@ APPENDIX_A_TABLES = [
         ],
     },
     {
-        "caption": "Bảng A.5. Đặc tả các thuộc tính của bảng PhuongTienDangKy (13 cột)",
+        "subheading": "1.5. Bảng PhuongTienDangKy",
         "rows": [
             ["1", "MaPT", "INT IDENTITY(1,1)", "PK, NOT NULL", "Khóa chính tự tăng hồ sơ phương tiện nội bộ."],
             ["2", "BienSoDangKy", "VARCHAR(15)", "NOT NULL, UNIQUE", "Biển số chuẩn hóa của xe đăng ký dài hạn."],
@@ -599,7 +637,7 @@ APPENDIX_A_TABLES = [
         ],
     },
     {
-        "caption": "Bảng A.6. Đặc tả các thuộc tính của bảng DanhSachDen (07 cột)",
+        "subheading": "1.6. Bảng DanhSachDen",
         "rows": [
             ["1", "MaDSDen", "INT IDENTITY(1,1)", "PK, NOT NULL", "Khóa chính tự tăng bản ghi danh sách đen."],
             ["2", "BienSoCanhBao", "VARCHAR(15)", "NOT NULL, UNIQUE", "Chuỗi biển số thuộc diện cảnh báo an ninh."],
@@ -611,7 +649,7 @@ APPENDIX_A_TABLES = [
         ],
     },
     {
-        "caption": "Bảng A.7. Đặc tả các thuộc tính của bảng NhatKyVaoRa (21 cột)",
+        "subheading": "1.7. Bảng NhatKyVaoRa",
         "rows": [
             ["1", "MaNhatKy", "BIGINT IDENTITY(1,1)", "PK, NOT NULL", "Khóa chính 64-bit định danh sự kiện qua cổng."],
             ["2", "HuongVaoRa", "TINYINT", "NOT NULL, CHECK IN (1, 2)", "1: Lượt xe VÀO (ENTRY); 2: Lượt xe RA (EXIT)."],
@@ -637,7 +675,7 @@ APPENDIX_A_TABLES = [
         ],
     },
     {
-        "caption": "Bảng A.8. Đặc tả các thuộc tính của bảng LichSuSuaBienSo (08 cột)",
+        "subheading": "1.8. Bảng LichSuSuaBienSo",
         "rows": [
             ["1", "MaLichSuSua", "BIGINT IDENTITY(1,1)", "PK, NOT NULL", "Khóa chính tự tăng bản ghi kiểm toán sửa tay."],
             ["2", "MaNhatKy", "BIGINT", "NOT NULL, FK -> NhatKyVaoRa", "Mã bản ghi nhật ký vào/ra gốc được hiệu chỉnh."],
@@ -652,168 +690,164 @@ APPENDIX_A_TABLES = [
 ]
 
 # ==============================================================================
-# APPENDIX B: FULL 47 STORED PROCEDURES & 3 UDFS (COMPACT)
+# APPENDIX 2: STORED PROCEDURE CONVENTIONS & VERBATIM T-SQL EXCERPTS
 # ==============================================================================
 
-APPENDIX_B_CRUD_TABLE = {
-    "caption": "Bảng B.1. Tổng hợp 41 thủ tục lưu trữ CRUD chuẩn và tra cứu khóa ngoại trên 08 bảng dữ liệu",
-    "headers": ["Nhóm", "Bảng tác động", "Danh sách thủ tục lưu trữ", "SL", "Chức năng xử lý chính"],
-    "widths": [1.1, 2.7, 5.2, 0.8, 6.2],
-    "rows": [
-        ["1..5", "LoaiPhuongTien", "LoaiPhuongTien_DS, _CT, _Them, _Sua, _Xoa", "05", "Danh sách, chi tiết theo MaLoaiPT, thêm, sửa hệ số chỗ và xóa."],
-        ["6..10", "KhuVucBaiXe", "KhuVucBaiXe_DS, _CT, _Them, _Sua, _Xoa", "05", "Quản trị khu vực bãi đỗ, sức chứa quy đổi và trần xe điện PCCC."],
-        ["11..16", "CongKiemSoat", "CongKiemSoat_DS, _CT, _Theo_KhuVuc, _Them, _Sua, _Xoa", "06", "5 thủ tục CRUD chuẩn kèm _Theo_KhuVuc lọc cổng theo MaKhuVuc."],
-        ["17..21", "NhanVien", "NhanVien_DS, _CT, _Them, _Sua, _Xoa", "05", "Quản lý hồ sơ nhân sự, mật khẩu băm SHA-256 và vai trò RBAC."],
-        ["22..26", "PhuongTienDangKy", "PhuongTienDangKy_DS, _CT, _Them, _Sua, _Xoa", "05", "Quản lý xe nội bộ (Trigger chặn nếu thuộc danh sách đen)."],
-        ["27..31", "DanhSachDen", "DanhSachDen_DS, _CT, _Them, _Sua, _Xoa", "05", "Quản lý biển cảnh báo theo cờ DangKichHoat và MucDoCanhBao."],
-        ["32..36", "NhatKyVaoRa", "NhatKyVaoRa_DS, _CT, _Them, _Sua, _Xoa", "05", "Truy xuất chi tiết sự kiện theo MaNhatKy và thủ tục quản trị nền."],
-        ["37..41", "LichSuSuaBienSo", "LichSuSuaBienSo_DS, _CT, _Them, _Sua, _Xoa", "05", "Truy xuất vết hậu kiểm sửa biển số theo ThoiGianSua giảm dần."],
-    ],
-}
+APPENDIX_2_CRUD_PARAGRAPH = (
+    "Tầng truy cập dữ liệu của hệ thống đóng gói 47 thủ tục lưu trữ (Stored Procedures) và 03 hàm người dùng định nghĩa "
+    "(UDFs) trong kịch bản DB_NhanDienBienSo.sql. Trong đó, nhóm 41 thủ tục danh mục tuân thủ quy ước đặt tên thống nhất "
+    "của học phần SOT355 gồm 05 thao tác cơ sở <TenBang>_DS (liệt kê danh sách), <TenBang>_CT (truy xuất chi tiết theo khóa "
+    "chính), <TenBang>_Them, <TenBang>_Sua và <TenBang>_Xoa trên cả 08 bảng dữ liệu (40 thủ tục), cộng thêm thủ tục lọc "
+    "khóa ngoại CongKiemSoat_Theo_KhuVuc (@MaKhuVuc), được gọi từ AppDbContext (Entity Framework Core 10) qua FromSqlRaw và "
+    "ExecuteSqlRawAsync kèm SqlParameter định kiểu. Bên cạnh nhóm CRUD, 06 thủ tục nghiệp vụ giao dịch cổng và 03 hàm UDF "
+    "đảm nhiệm xử lý đối sánh Vào/Ra 3 lớp, hậu kiểm sửa tay và thống kê vận hành như tóm tắt dưới đây:"
+)
 
-APPENDIX_B_BIZ_SPS = {
-    "caption": "Bảng B.2. Đặc tả 06 thủ tục lưu trữ nghiệp vụ cổng, hậu kiểm và thống kê",
-    "headers": ["STT", "Tên thủ tục nghiệp vụ", "Tham số đầu vào", "Luồng giao dịch & Kết quả trả về"],
-    "widths": [0.8, 4.1, 3.8, 7.3],
-    "rows": [
-        ["42", "sp_GhiNhanVaDoiSanhVaoRa", "@MaCong, @HuongVaoRa, 3 cột biển, @DoTinCayOCR, @DieuKienAnh, @DoTreXuLyMs, @MaLoaiPT, @LoaiNhienLieu, @MauXeNhanDien, 2 ảnh, @MaNVTruc", "Đối chiếu xe ĐK, quét DS đen (Levenshtein <= 1), kiểm tra Anti-Passback & lớp 3; ghi NhatKyVaoRa và đóng lượt vào mở."],
-        ["43", "sp_SuaBienSoThuCong", "@MaNhatKy, @BienSoMoi, @LyDoSua, @ThoiGianThaoTacGiay, @MaNVSua", "Ghi vết LichSuSuaBienSo (Trigger đồng bộ BienSoChinhThuc, bật DaSuaTay = 1) và khớp đóng lượt vào mở nếu là làn ra."],
-        ["44", "sp_TraCuuNhatKyDaNang", "@TuKhoaBienSo, @TuNgay, @DenNgay, @HuongVaoRa, @LoaiNhienLieu, @CoCanhBao, @MaKhuVuc", "INNER JOIN 5 bảng lọc đa tiêu chí tùy chọn (hỗ trợ NULL), trả 3 cột biển số, thời gian, độ trễ, nhiên liệu và ảnh."],
-        ["45", "sp_ThongKeKhungGioQuaTaiVaPCCC", "@NgayThongKe, @NguongQuaTaiGio", "Trả 2 bảng: lưu lượng 24 khung giờ và tỷ lệ lấp đầy chỗ, định mức xe điện PCCC theo từng khu vực bãi."],
-        ["46", "sp_ThongKeSaiSoOCRTheoDieuKienAnh", "(Không tham số)", "Nhóm theo 5 mức DieuKienAnh, tính tỷ lệ khớp OCR gốc và sau FSM so với BienSoChinhThuc, số ca sửa tay, độ trễ TB."],
-        ["47", "sp_PhatHienXeRaVaoBatThuong", "@SoGioQuaHan (24 giờ)", "Trả 2 danh sách: xe lưu trú quá hạn kèm SĐT liên hệ, nhãn xe điện qua đêm và các lượt có CoCanhBao > 0."],
-    ],
-}
-
-APPENDIX_B_UDFS = {
-    "caption": "Bảng B.3. Đặc tả 03 hàm người dùng định nghĩa (User-Defined Functions) trong CSDL",
-    "headers": ["STT", "Tên hàm (UDF)", "Kiểu hàm & Trả về", "Thuật toán xử lý & Vị trí ứng dụng"],
-    "widths": [0.9, 4.2, 3.3, 7.6],
+APPENDIX_2_SP_SUMMARY = {
+    "headers": ["Nhóm / Tên đối tượng T-SQL", "Tham số chính", "Nhiệm vụ xử lý tại tầng CSDL"],
+    "widths": [5.1, 4.1, 6.8],
     "rows": [
         [
-            "1",
-            "fn_ChuanHoaChuoiBienSo",
-            "Scalar -> VARCHAR(15)",
-            "Đổi chữ hoa, cắt khoảng trắng và bỏ '-', '.', ' ' để tạo khóa chữ và số thống nhất khi so khớp chuỗi.",
+            "<TenBang>_DS, _CT, _Them, _Sua, _Xoa & CongKiemSoat_Theo_KhuVuc (41 SP)",
+            "Khóa chính & cột thuộc tính của từng bảng (08 bảng)",
+            "Thực thi CRUD chuẩn hóa cho 06 phân hệ danh mục, xác thực nhân sự và truy xuất chi tiết nhật ký, vết sửa tay.",
         ],
         [
-            "2",
-            "fn_TinhKhoangCachLevenshtein",
-            "Scalar -> TINYINT",
-            "Quy hoạch động khoảng cách chỉnh sửa trên mảng 16 byte nhị phân (VARBINARY(16)), phục vụ quét DS đen <= 1 và tìm mờ <= 2.",
+            "sp_GhiNhanVaDoiSanhVaoRa",
+            "@MaCong, @HuongVaoRa, 3 cột biển, @DoTinCayOCR, @DieuKienAnh, @DoTreXuLyMs, @MaLoaiPT, 2 ảnh, @MaNVTruc",
+            "Đối chiếu xe đăng ký, quét DS đen (khớp mờ <= 1), kiểm tra Anti-Passback và lớp 3; ghi NhatKyVaoRa, đóng lượt vào mở.",
         ],
         [
-            "3",
-            "fn_DanhSachXeDangTrongBai",
-            "Inline TVF -> TABLE",
-            "Trả bảng danh sách xe đang đỗ (HuongVaoRa = 1, TrangThaiLuot = 1) theo @MaKhuVuc kèm số phút lưu trú (DATEDIFF).",
-        ],
-    ],
-}
-
-# ==============================================================================
-# CHAPTER 4 OFFICIAL CLO1-CLO4 RUBRIC ALIGNMENT TABLE
-# ==============================================================================
-
-TABLE_4_1_CLO_RUBRIC = {
-    "caption": "Bảng 4.1. Đối chiếu kết quả thực hiện đồ án với chuẩn đầu ra học phần chính thức (CLO1 đến CLO4)",
-    "headers": ["Mã CLO", "Yêu cầu chuẩn đầu ra học phần của đề tài ALPR", "Kết quả hiện thực & Vị trí minh chứng"],
-    "widths": [1.6, 6.5, 7.9],
-    "rows": [
-        [
-            "CLO1",
-            "Xác định bài toán với đầu vào ảnh hoặc video xe qua cổng; đầu ra gồm chuỗi biển số, thời gian, ảnh chụp và kết quả tra cứu dưới quy chuẩn biển số Việt Nam và điều kiện ngày, đêm, nghiêng, bẩn/che khuất.",
-            "Tiếp nhận ảnh (.jpg, .png) và video cổng (.mp4, .avi, .mov) tại /GateMonitor; xuất biển chuẩn hóa TT58/TT24, thời điểm tới giây, ảnh toàn cảnh, ảnh cắt và kết quả đối sánh 3 lớp, DS đen, Anti-Passback (Chương 1, Mục 3.1, 3.6).",
+            "sp_SuaBienSoThuCong",
+            "@MaNhatKy, @BienSoMoi, @LyDoSua, @ThoiGianThaoTacGiay, @MaNVSua",
+            "Ghi bản ghi kiểm toán vào LichSuSuaBienSo (kích hoạt Trigger đồng bộ BienSoChinhThuc) và tái đối sánh đóng lượt vào.",
         ],
         [
-            "CLO2",
-            "Thiết kế kiến trúc các mô-đun phát hiện vùng biển số, nhận dạng ký tự OCR, hậu xử lý chuẩn hóa FSM, lưu trữ nhật ký xe vào/ra và giao diện tra cứu theo biển số và thời gian.",
-            "Thiết kế 06 giao diện OOP ABC, CSDL 8 bảng 3NF/BCNF DB_NhanDienBienSo.sql (4 chỉ mục B+Tree) và trang /NhatKyVaoRas lọc theo biển số (chính xác, Levenshtein d <= 2) và khoảng thời gian tuThoiGian, denThoiGian (Mục 2.4, 3.5, 3.6).",
+            "sp_TraCuuNhatKyDaNang",
+            "@TuKhoaBienSo, @TuNgay, @DenNgay, @HuongVaoRa, @LoaiNhienLieu, @CoCanhBao, @MaKhuVuc",
+            "Kết nối INNER JOIN 05 bảng lọc đa tiêu chí tùy chọn (chấp nhận NULL) phục vụ màn hình tra cứu /NhatKyVaoRas.",
         ],
         [
-            "CLO3",
-            "Cài đặt hoàn chỉnh pipeline nhận diện, kiểm thử độ chính xác và độ trễ xử lý theo từng điều kiện ảnh, hoàn thiện chức năng sửa biển số thủ công và tài liệu hướng dẫn sử dụng.",
-            "Tích hợp FastAPI ONNX CPU (:8000, gộp phiên video ~3 FPS qua FrameRingBuffer & PlateSessionCooldownFilter) với Web .NET 10 (:5000), đạt 21/21 unit tests; kiểm thử 4 điều kiện ảnh + video 02 xe (Mục 3.7); sửa tay Alt+1..3 lưu LichSuSuaBienSo; hướng dẫn tại Phụ lục C.",
+            "sp_ThongKeKhungGioQuaTaiVaPCCC",
+            "@NgayThongKe, @NguongQuaTaiGio (mặc định 120)",
+            "Trả 02 tập kết quả: phân bố lưu lượng 24 khung giờ và tỷ lệ chiếm chỗ, mật độ xe điện PCCC theo từng bãi xe.",
         ],
         [
-            "CLO4",
-            "Trình bày báo cáo theo đúng biểu mẫu quy định chung, phân tích phản biện các lỗi nhận dạng OCR và chỉ rõ giới hạn của bước hậu xử lý biển số.",
-            "Báo cáo thống nhất 04 chương theo biểu mẫu chung Khoa CNTT, Trường ĐH Nha Trang; phân tích định lượng lỗi nhầm cùng miền số/chữ (3->5, 0->1, E->F), tác động của tiền xử lý cố định trên ảnh mờ nghiêng và phản biện 05 ca biên chỉ rõ giới hạn FSM cú pháp (Mục 3.7.2, 3.7.3, Chương 4).",
+            "sp_ThongKeSaiSoOCRTheoDieuKienAnh",
+            "(Không tham số)",
+            "Nhóm theo 05 mức DieuKienAnh, tính tỷ lệ khớp OCR gốc và sau FSM so với BienSoChinhThuc, số ca sửa tay và độ trễ TB.",
+        ],
+        [
+            "sp_PhatHienXeRaVaoBatThuong",
+            "@SoGioQuaHan (mặc định 24 giờ)",
+            "Trả 02 danh sách: phương tiện đỗ quá hạn kèm SĐT chủ xe, cảnh báo EV qua đêm và các lượt có CoCanhBao > 0.",
+        ],
+        [
+            "fn_ChuanHoaChuoiBienSo, fn_TinhKhoangCachLevenshtein, fn_DanhSachXeDangTrongBai (03 UDF)",
+            "@BienSo, (@BienSo1, @BienSo2), @MaKhuVuc",
+            "Chuẩn hóa khóa chữ-số, tính khoảng cách chỉnh sửa quy hoạch động VARBINARY(16) và liệt kê xe đang lưu trú trong bãi.",
         ],
     ],
 }
 
 # ==============================================================================
-# APPENDIX C: SYSTEM INSTALLATION, OPERATION & 4-CONDITION TEST GUIDE (CLO3)
+# APPENDIX 3: STEP-BY-STEP TECHNICAL INSTALLATION & OPERATION MANUAL (CLO3)
 # ==============================================================================
 
-APPENDIX_C_TESTSET_TABLE = {
-    "caption": "Bảng C.1. Cấu trúc bộ dữ liệu kiểm thử cục bộ 04 điều kiện và video kiểm thử luồng cổng (CLO3)",
-    "headers": ["Thư mục / Tệp cục bộ", "Số lượng / Quy cách", "Điều kiện kiểm thử & Mục đích đánh giá"],
-    "widths": [3.6, 2.9, 9.5],
-    "rows": [
-        [
-            "01_BanNgay/",
-            "15 tệp ảnh (.jpg, .png)",
-            "15 ảnh biển số thực tế chụp ban ngày đủ sáng, rõ nét (DieuKienAnh = 1); đo độ chính xác cơ sở (15/15 = 100%, CER = 0,00%, trễ trung bình 29,60 ms).",
-        ],
-        [
-            "02_BanDem/",
-            "15 tệp ảnh (.jpg, .png)",
-            "Biến đổi quang học có kiểm soát trên 15 ảnh biển số thực tế ở chế độ thiếu sáng (gamma = 2,3; DieuKienAnh = 2); đánh giá bảng tra Gamma LUT 256 mức.",
-        ],
-        [
-            "03_BienNghieng/",
-            "15 tệp ảnh (.jpg, .png)",
-            "Biến đổi quang học có kiểm soát trên 15 ảnh biển số thực tế xoay nghiêng góc 8,5 độ (DieuKienAnh = 4); kiểm thử phép nắn nghiêng chiếu ngang biên Canny.",
-        ],
-        [
-            "04_BienBan_CheKhuat/",
-            "15 tệp ảnh (.jpg, .png)",
-            "Biến đổi quang học có kiểm soát trên 15 ảnh biển số thực tế làm mờ (phương sai Laplacian < 55,0) và che khuất cục bộ (DieuKienAnh = 5); kiểm thử gợi ý Levenshtein và sửa tay.",
-        ],
-        [
-            "ground_truth.csv",
-            "60 dòng nhãn UTF-8",
-            "Bảng ánh xạ từng tệp ảnh trong 4 thư mục với nhãn biển số chuẩn, mã loại xe và định dạng biển (loại trừ khỏi Git để bảo mật thông tin định danh).",
-        ],
-        [
-            "demo_gate_clip.mp4",
-            "60 khung (15 FPS, 4s)",
-            "Video kiểm thử luồng 02 xe qua cổng; kiểm chứng lấy mẫu ~3 FPS (12 khung) qua FrameRingBuffer và gộp trùng còn đúng 02 lượt xe qua PlateSessionCooldownFilter.",
-        ],
-    ],
-}
+APPENDIX_3_INTRO = (
+    "Phụ lục này hướng dẫn từng bước quy trình thiết lập môi trường, khởi tạo cơ sở dữ liệu, khởi chạy hai tiến trình "
+    "dịch vụ cục bộ, tổ chức bộ dữ liệu kiểm thử 04 điều kiện quang học và thao tác vận hành theo 03 vai trò người dùng."
+)
 
-APPENDIX_C_WORKFLOW_TABLE = {
-    "caption": "Bảng C.2. Tóm tắt quy trình vận hành nghiệp vụ trên giao diện Web AlprWebMvc (.NET 10)",
-    "headers": ["Quy trình nghiệp vụ", "Tuyến màn hình", "Thao tác chuẩn của nhân sự vận hành"],
-    "widths": [3.4, 3.1, 9.5],
-    "rows": [
-        [
-            "1. Nhận diện ảnh tĩnh tại cổng",
-            "/GateMonitor",
-            "Chọn làn cổng (CONG01..CONG05), hướng (VÀO/RA), nguồn động lực (Xăng/Điện EV), bật Tiền xử lý và FSM -> chọn ảnh .jpg/.png -> nhấn Nhận diện & Lưu SQL để xem kết quả đối sánh 3 lớp.",
-        ],
-        [
-            "2. Nhận diện video cổng (Cooldown 7s)",
-            "/GateMonitor",
-            "Chọn tệp video (.mp4, .avi, .mov, ví dụ demo_gate_clip.mp4) -> hệ thống gọi POST /api/v1/recognize-video lấy mẫu ~3 FPS, gộp trùng qua PlateSessionCooldownFilter và ghi từng lượt xe vào SQL.",
-        ],
-        [
-            "3. Sửa biển số thủ công & hậu kiểm",
-            "/GateMonitor, /NhatKyVaoRas/AuditLog",
-            "Nhấn phím tắt Alt+1..3 chọn ứng viên Levenshtein (hoặc nhập biển đúng), điền lý do sửa và nhấn Enter -> POST /GateMonitor/QuickManualEdit gọi sp_SuaBienSoThuCong lưu vết vào LichSuSuaBienSo.",
-        ],
-        [
-            "4. Tra cứu theo biển số & thời gian",
-            "/NhatKyVaoRas",
-            "Nhập từ khóa biển số (tích Tìm mờ Levenshtein d <= 2 nếu cần), chọn mốc Từ thời gian (tuThoiGian) và Đến thời gian (denThoiGian) -> nhấn Lọc kết quả, xem Chi tiết ảnh hoặc Xuất CSV.",
-        ],
-        [
-            "5. Giám sát PCCC & Thực nghiệm OCR",
-            "/Dashboard, /ThongKe, /OcrBenchmark",
-            "Mở /Dashboard theo dõi biểu đồ 24 giờ, thanh cảnh báo xe điện PCCC và xe đỗ quá hạn > 24 giờ; mở /OcrBenchmark chạy đối chứng 15 ảnh mẫu với công tắc Tiền xử lý và FSM.",
-        ],
-    ],
-}
+APPENDIX_3_PREREQS = [
+    ("Hệ điều hành và trình vỏ lệnh: ", "Windows 10 hoặc Windows 11 (64-bit), sử dụng Windows PowerShell 5.1 với mã hóa đầu ra UTF-8."),
+    ("Hệ quản trị cơ sở dữ liệu: ", "Microsoft SQL Server 2022 hoặc 2025 (Express Edition miễn phí tới 10 GB cho vận hành thực tế hoặc Developer Edition cho phát triển) chạy tại máy chủ cục bộ (localhost, cổng 1433, bật TrustServerCertificate=True) kèm tiện ích dòng lệnh sqlcmd."),
+    ("Nền tảng ứng dụng Web: ", ".NET 10 SDK (ASP.NET Core MVC 10.0 và Entity Framework Core 10.0) phục vụ biên dịch và chạy dự án AlprWebMvc tại địa chỉ http://127.0.0.1:5000."),
+    ("Môi trường dịch vụ AI trên CPU: ", "Python 3.11 cài đặt độc lập trong thư mục môi trường ảo .venv (FastAPI, Uvicorn, OpenCV, ONNX Runtime CPU, fast-alpr, open-image-models) lắng nghe tại http://127.0.0.1:8000."),
+]
+
+APPENDIX_3_CLI_DB_SETUP = """# Bước 1: Di chuyển vào thư mục gốc của đồ án và thiết lập mã hóa UTF-8
+Set-Location -LiteralPath "D:\\DoAnCoSoNganh_66134107_NguyenMinhTri\\Do_An_Co_So_Nganh"
+$env:PYTHONIOENCODING = "utf-8"
+
+# Bước 2: Khởi tạo CSDL DB_NhanDienBienSo (08 bảng, 04 chỉ mục, 03 Trigger, 47 SP, 03 UDF & dữ liệu mẫu)
+sqlcmd -S localhost -C -i .\\DB_NhanDienBienSo.sql
+
+# Bước 3: Kiểm tra 21 bài kiểm thử đơn vị Python AI và biên dịch dự án Web .NET 10
+.\\.venv\\Scripts\\python.exe -m pytest .\\alpr_ai_service\\tests\\ -q
+dotnet build .\\AlprWebMvc\\AlprWebMvc.csproj"""
+
+APPENDIX_3_CLI_STARTUP = """# Cách 1: Khởi chạy đồng thời cả dịch vụ Python AI (:8000) và Web MVC (:5000) qua kịch bản tự động
+powershell -ExecutionPolicy Bypass -File .\\scripts\\start_demo.ps1
+
+# Cách 2: Khởi chạy tường minh trên 02 cửa sổ PowerShell riêng biệt để quan sát nhật ký trực tiếp
+# [Cửa sổ 1 - Dịch vụ Python 3.11 FastAPI ONNX CPU]
+$env:PYTHONIOENCODING = "utf-8"
+.\\.venv\\Scripts\\python.exe -m uvicorn alpr_ai_service.app.main:app --host 127.0.0.1 --port 8000
+
+# [Cửa sổ 2 - Ứng dụng Web quản trị ASP.NET Core MVC (.NET 10)]
+dotnet run --project .\\AlprWebMvc\\AlprWebMvc.csproj --urls http://127.0.0.1:5000"""
+
+APPENDIX_3_ACCOUNTS = [
+    ("Quản trị viên (Admin - VaiTro = 1): ", "Tài khoản minhtri_admin / mật khẩu 123456 - truy cập đầy đủ các phân hệ trực cổng, thống kê PCCC, thực nghiệm OCR, hậu kiểm và quản trị 06 danh mục bao gồm nhân sự (/NhanViens)."),
+    ("Cán bộ giám sát an ninh PCCC (SecuritySupervisor - VaiTro = 3): ", "Tài khoản an_ninh_pccc / mật khẩu 123456789 - giám sát bảng điều khiển PCCC, hậu kiểm sửa tay, xuất báo cáo CSV, chạy thực nghiệm OCR và quản lý xe đăng ký, danh sách đen, bãi xe (chặn truy cập /NhanViens)."),
+    ("Nhân viên bảo vệ trực cổng (Guard - VaiTro = 2): ", "Tài khoản baove_ca1 / mật khẩu 12345678 - vận hành màn hình trực cổng /GateMonitor, sửa biển số thủ công nhanh qua phím tắt Alt+1..3 và tra cứu nhật ký thông hành /NhatKyVaoRas."),
+]
+
+APPENDIX_3_DATASET_TREE = """datasets/
+├── sample_vn_plates/                  # 15 ảnh biển số thực tế cơ sở phục vụ /OcrBenchmark
+└── bo_anh_test_4_dieu_kien/           # Bộ kiểm thử Ablation 60 mẫu & video luồng cổng (loại trừ khỏi Git)
+    ├── 01_BanNgay/                    # 15 ảnh ban ngày đủ sáng, rõ nét (DieuKienAnh = 1)
+    ├── 02_BanDem/                     # 15 ảnh biến đổi thiếu sáng gamma = 2,3 (DieuKienAnh = 2)
+    ├── 03_BienNghieng/                # 15 ảnh xoay nghiêng góc 8,5 độ (DieuKienAnh = 4)
+    ├── 04_BienBan_CheKhuat/           # 15 ảnh làm mờ Laplacian < 55,0 & che cục bộ (DieuKienAnh = 5)
+    ├── ground_truth.csv               # 60 dòng nhãn chuẩn UTF-8 (filename, ground_truth, vehicle_type)
+    └── demo_gate_clip.mp4             # Video 60 khung (15 FPS, 4s) kiểm thử luồng 02 xe qua cổng"""
+
+APPENDIX_3_ROLE_WORKFLOWS = [
+    (
+        "1. Nhận diện ảnh tĩnh và luồng video Cooldown 7 giây tại cổng (/GateMonitor): ",
+        "Sau khi đăng nhập, nhân viên trực cổng chọn mã cổng (CONG01..CONG05), hướng di chuyển (Lượt VÀO hoặc Lượt RA), "
+        "mục Nguồn động lực (mặc định xe vãng lai; khi biển số khớp phương tiện đăng ký nội bộ đang còn hiệu lực trong bảng "
+        "PhuongTienDangKy, hệ thống tự động lấy LoaiNhienLieu xăng hoặc điện EV đã đăng ký mà không cần bảo vệ chọn tay) và giữ "
+        "bật hai tùy chọn Tiền xử lý, FSM biển VN. "
+        "Khi chọn tệp ảnh (.jpg, .png) hoặc tệp video (.mp4, .avi, .mov như demo_gate_clip.mp4) và nhấn Nhận diện & Lưu SQL, "
+        "hệ thống gọi dịch vụ Python AI (:8000), tự động lấy mẫu ~3 FPS và gộp phiên trùng trong cửa sổ 7,0 giây (với video), "
+        "sau đó thực thi sp_GhiNhanVaDoiSanhVaoRa để hiển thị tức thời biển số sau FSM, màu xe HSV, khung ảnh đối ứng lúc vào "
+        "và thông điệp cảnh báo (Danh sách đen, Anti-Passback hoặc lệch màu sơn/loại xe).",
+    ),
+    (
+        "2. Hậu kiểm và sửa biển số thủ công có ghi vết kiểm toán (/GateMonitor & /NhatKyVaoRas/AuditLog): ",
+        "Trong trường hợp biển số bị bùn che khuất hoặc xiên góc làm sai khác ký tự cùng miền, khung Sửa biển số thủ công nhanh "
+        "hiển thị ngay danh sách ứng viên gợi ý theo khoảng cách chỉnh sửa Levenshtein (d <= 2) từ tập xe đang lưu trú trong bãi "
+        "cùng cặp ứng viên song song TT58/TT24. Nhân viên nhấn tổ hợp phím tắt Alt+1, Alt+2, Alt+3 để điền nhanh ứng viên (hoặc "
+        "nhập tay biển số đối chiếu trực tiếp), ghi rõ lý do nghiệp vụ và nhấn Enter để gọi sp_SuaBienSoThuCong. Toàn bộ lịch sử "
+        "trước sửa, sau sửa, thời gian thao tác (giây) và nhân sự thực hiện được lưu ở chế độ chỉ đọc đối với ca trực "
+        "(khóa sửa, xóa bằng lệnh DENY) trong bảng LichSuSuaBienSo và đối chiếu tập trung tại tuyến /NhatKyVaoRas/AuditLog.",
+    ),
+    (
+        "3. Tra cứu nhật ký đa năng theo biển số, khoảng thời gian và xuất báo cáo (/NhatKyVaoRas): ",
+        "Người dùng nhập từ khóa biển số (kết hợp bật hộp kiểm Tìm mờ Levenshtein d <= 2 khi chỉ nhớ gần đúng biển số), chọn mốc "
+        "Từ thời gian (tuThoiGian), Đến thời gian (denThoiGian), khu vực bãi, hướng qua cổng hoặc trạng thái cảnh báo rồi nhấn "
+        "Lọc kết quả để gọi sp_TraCuuNhatKyDaNang trên chỉ mục phủ B+Tree. Người dùng có thể mở hộp thoại xem lại cặp ảnh toàn "
+        "cảnh, ảnh cắt biển số của từng lượt xe hoặc nhấn Xuất CSV (dành cho vai trò Admin và SecuritySupervisor) để kết xuất "
+        "tệp báo cáo mã hóa UTF-8 phục vụ lưu trữ ca trực.",
+    ),
+    (
+        "4. Giám sát mật độ lưu lượng 24 giờ, trần xe điện PCCC và thực nghiệm OCR (/Dashboard & /OcrBenchmark): ",
+        "Cán bộ an ninh PCCC và Quản trị viên mở tuyến /Dashboard để theo dõi biểu đồ cột lưu lượng xe vào/ra theo 24 khung giờ, "
+        "tỷ lệ phương tiện điện, thanh tiến trình lấp đầy chỗ quy đổi, cảnh báo sớm khi số xe điện đạt từ 80% định mức "
+        "GioiHanXeDienPCCC trở lên và danh sách phương tiện đỗ quá hạn trên 24 giờ kèm số điện thoại liên hệ chủ xe. Tại tuyến "
+        "/OcrBenchmark, người dùng bật/tắt độc lập hai công tắc Tiền xử lý ảnh, Hậu xử lý FSM (giữ bật Che số giữa biển để bảo "
+        "mật thông tin định danh) và nhấn Chạy kiểm thử 15 ảnh mẫu để đối chứng trực tiếp độ trễ suy luận trung bình trên CPU "
+        "cùng bảng thống kê sai số theo 05 điều kiện ảnh từ sp_ThongKeSaiSoOCRTheoDieuKienAnh.",
+    ),
+    (
+        "5. Quản trị danh mục bãi xe, cổng, phương tiện nội bộ, danh sách đen và nhân sự: ",
+        "Từ trình đơn Quản trị 6 Danh mục & Hậu kiểm trên thanh điều hướng, vai trò Admin và SecuritySupervisor cập nhật định "
+        "mức SucChuaQuyDoi, GioiHanXeDienPCCC tại /KhuVucBaiXes; cấu hình làn camera tại /CongKiemSoats; cấp mới hoặc gia hạn xe "
+        "đăng ký tại /PhuongTienDangKys (tự động bắt thông báo từ chối từ Trigger trg_ChanDangKyXeThuocDanhSachDen nếu biển số "
+        "đang bị cảnh báo mức >= 2); và cập nhật biển số vi phạm tại /DanhSachDens. Riêng tuyến quản lý tài khoản và phân quyền "
+        "vai trò /NhanViens được giới hạn cho duy nhất Quản trị viên (Admin).",
+    ),
+]

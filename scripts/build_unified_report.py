@@ -218,6 +218,37 @@ def style_run(run, size_pt: float = 13.0, bold: bool = False, italic: bool = Fal
     force_rpr_times_black(run._r.get_or_add_rPr(), size_pt=size_pt, bold=bold, italic=italic)
 
 
+def style_code_run(run, size_pt: float = 9.5, bold: bool = False) -> None:
+    code_font = "Consolas"
+    run.font.name = code_font
+    run.font.size = Pt(size_pt)
+    run.font.bold = bold
+    run.font.italic = False
+    run.font.color.rgb = BLACK
+    run.font.underline = False
+    rPr = run._r.get_or_add_rPr()
+    force_rpr_times_black(rPr, size_pt=size_pt, bold=bold, italic=False)
+    rFonts = rPr.find(qn("w:rFonts"))
+    for attr in ("w:ascii", "w:hAnsi", "w:cs", "w:eastAsia"):
+        rFonts.set(qn(attr), code_font)
+
+
+def apply_picture_border_05pt(run) -> None:
+    """Attach a crisp native 0.5pt (6350 EMU) #000000 solid border to pic:spPr of an inline picture."""
+    PIC_NS = "{http://schemas.openxmlformats.org/drawingml/2006/picture}"
+    A_NS = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+    for spPr in run._r.iter(f"{PIC_NS}spPr"):
+        for old_ln in list(spPr.findall(f"{A_NS}ln")):
+            spPr.remove(old_ln)
+        spPr.append(
+            parse_xml(
+                '<a:ln w="6350" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
+                '<a:solidFill><a:srgbClr val="000000"/></a:solidFill>'
+                "</a:ln>"
+            )
+        )
+
+
 def apply_a4_section_geometry(section) -> None:
     section.page_width = Cm(21.0)
     section.page_height = Cm(29.7)
@@ -317,8 +348,10 @@ def configure_document_styles(doc: Document) -> None:
     ensure_para_style("TableCaption", 11.0, bold=True, italic=False, space_before=2.5, space_after=1, line_spacing=1.06, align=WD_ALIGN_PARAGRAPH.LEFT, keep_with_next=True)
 
     ensure_para_style("TOC 1", 11.0, bold=True, space_before=1, space_after=0.5, line_spacing=1.02, align=WD_ALIGN_PARAGRAPH.LEFT)
-    ensure_para_style("TOC 2", 10.5, bold=False, space_before=0, space_after=0.3, line_spacing=1.0, align=WD_ALIGN_PARAGRAPH.LEFT)
-    ensure_para_style("TOC 3", 10.5, bold=False, space_before=0, space_after=0.3, line_spacing=1.0, align=WD_ALIGN_PARAGRAPH.LEFT)
+    toc2 = ensure_para_style("TOC 2", 10.5, bold=False, space_before=0, space_after=0.3, line_spacing=1.0, align=WD_ALIGN_PARAGRAPH.LEFT)
+    toc2.paragraph_format.left_indent = Cm(0.45)
+    toc3 = ensure_para_style("TOC 3", 10.5, bold=False, space_before=0, space_after=0.3, line_spacing=1.0, align=WD_ALIGN_PARAGRAPH.LEFT)
+    toc3.paragraph_format.left_indent = Cm(0.90)
     ensure_para_style("table of figures", 10.5, bold=False, space_before=0, space_after=0.8, line_spacing=1.03, align=WD_ALIGN_PARAGRAPH.LEFT)
 
     if "Hyperlink" in doc.styles:
@@ -496,7 +529,14 @@ def add_h3(doc: Document, text: str) -> None:
     style_run(r, size_pt=13.0, bold=True)
 
 
-def add_p(doc: Document, text: str, indent: bool = True, size_pt: float = 13.0, line_spacing: float = 1.16) -> None:
+def add_p(
+    doc: Document,
+    text: str,
+    indent: bool = True,
+    size_pt: float = 13.0,
+    line_spacing: float = 1.16,
+    italic: bool = False,
+) -> None:
     p = doc.add_paragraph(style="Normal")
     p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
     p.paragraph_format.first_line_indent = Cm(0.8) if indent else Cm(0)
@@ -504,7 +544,7 @@ def add_p(doc: Document, text: str, indent: bool = True, size_pt: float = 13.0, 
     p.paragraph_format.space_after = Pt(2.0)
     p.paragraph_format.line_spacing = line_spacing
     r = p.add_run(text)
-    style_run(r, size_pt=size_pt)
+    style_run(r, size_pt=size_pt, italic=italic)
 
 
 def add_bullet(doc: Document, lead_bold: str, rest: str, size_pt: float = 13.0, line_spacing: float = 1.15) -> None:
@@ -520,25 +560,108 @@ def add_bullet(doc: Document, lead_bold: str, rest: str, size_pt: float = 13.0, 
     style_run(rr, size_pt=size_pt, bold=False)
 
 
+def add_appendix_subh(doc: Document, text: str) -> None:
+    """Bold subsection heading inside Appendices (uses Normal style so main TOC stays compact on 1 page)."""
+    p = doc.add_paragraph(style="Normal")
+    p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    p.paragraph_format.first_line_indent = Cm(0)
+    p.paragraph_format.space_before = Pt(5.0)
+    p.paragraph_format.space_after = Pt(1.5)
+    p.paragraph_format.line_spacing = 1.12
+    p.paragraph_format.keep_with_next = True
+    r = p.add_run(text)
+    style_run(r, size_pt=12.0, bold=True)
+
+
+def add_code_box(doc: Document, code_text: str, title: Optional[str] = None, keep_together: bool = False) -> None:
+    """Render a clean 0.5pt-bordered academic code/CLI block in Consolas 9.5pt #000000."""
+    if title:
+        pt = doc.add_paragraph(style="Normal")
+        pt.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        pt.paragraph_format.first_line_indent = Cm(0)
+        pt.paragraph_format.space_before = Pt(4.0)
+        pt.paragraph_format.space_after = Pt(1.5)
+        pt.paragraph_format.line_spacing = 1.10
+        pt.paragraph_format.keep_with_next = True
+        rt = pt.add_run(title)
+        style_run(rt, size_pt=11.5, bold=True)
+
+    tbl = doc.add_table(rows=1, cols=1)
+    tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+    tbl.autofit = False
+    tblPr = tbl._tbl.tblPr
+    tblPr.append(parse_xml(f'<w:tblLayout {nsdecls("w")} w:type="fixed"/>'))
+    tblPr.append(parse_xml(f'<w:tblW {nsdecls("w")} w:w="9072" w:type="dxa"/>'))
+    tblPr.append(
+        parse_xml(
+            f'<w:tblBorders {nsdecls("w")}>'
+            '<w:top w:val="single" w:sz="4" w:space="0" w:color="000000"/>'
+            '<w:left w:val="single" w:sz="4" w:space="0" w:color="000000"/>'
+            '<w:bottom w:val="single" w:sz="4" w:space="0" w:color="000000"/>'
+            '<w:right w:val="single" w:sz="4" w:space="0" w:color="000000"/>'
+            "</w:tblBorders>"
+        )
+    )
+    row = tbl.rows[0]
+    if keep_together:
+        row._tr.get_or_add_trPr().append(OxmlElement("w:cantSplit"))
+    cell = row.cells[0]
+    tcPr = cell._tc.get_or_add_tcPr()
+    tcPr.append(parse_xml(f'<w:tcW {nsdecls("w")} w:w="9072" w:type="dxa"/>'))
+    tcPr.append(parse_xml(f'<w:shd {nsdecls("w")} w:fill="FFFFFF"/>'))
+    tcMar = OxmlElement("w:tcMar")
+    for side, dxa in (("top", "55"), ("bottom", "55"), ("left", "115"), ("right", "95")):
+        m = OxmlElement(f"w:{side}")
+        m.set(qn("w:w"), dxa)
+        m.set(qn("w:type"), "dxa")
+        tcMar.append(m)
+    tcPr.append(tcMar)
+
+    raw_lines = code_text.strip("\r\n").splitlines()
+    cell.text = ""
+    first_para = True
+    prev_p = None
+    for ln in raw_lines:
+        if not ln.strip():
+            if prev_p is not None:
+                prev_p.paragraph_format.space_after = Pt(2.5)
+            continue
+        p = cell.paragraphs[0] if first_para else cell.add_paragraph(style="Normal")
+        first_para = False
+        p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        p.paragraph_format.first_line_indent = Cm(0)
+        p.paragraph_format.left_indent = Cm(0)
+        p.paragraph_format.space_before = Pt(0)
+        p.paragraph_format.space_after = Pt(0)
+        p.paragraph_format.line_spacing = 1.02
+        r = p.add_run(ln)
+        style_code_run(r, size_pt=9.5)
+        prev_p = p
+
+
 def add_bw_table(
     doc: Document,
-    caption: str,
+    caption: Optional[str],
     headers: Sequence[str],
     rows: Sequence[Sequence[str]],
     col_widths_cm: Optional[Sequence[float]] = None,
     font_pt: float = 10.5,
     compact_appendix: bool = False,
+    appendix_readable: bool = False,
+    register_in_lot: bool = True,
 ) -> None:
-    cap_p = doc.add_paragraph(style="TableCaption")
-    cap_p.alignment = WD_ALIGN_PARAGRAPH.LEFT
-    cap_p.paragraph_format.first_line_indent = Cm(0)
-    cap_p.paragraph_format.space_before = Pt(1.5 if compact_appendix else 3.5)
-    cap_p.paragraph_format.space_after = Pt(0.5 if compact_appendix else 1.5)
-    cap_p.paragraph_format.keep_with_next = True
-    rc = cap_p.add_run(caption)
-    style_run(rc, size_pt=11.0 if compact_appendix else 11.5, bold=True)
-    bm_tbl = attach_bookmark(cap_p, "_TblRef")
-    TABLE_REGISTRY.append((bm_tbl, caption))
+    if caption:
+        cap_p = doc.add_paragraph(style="TableCaption")
+        cap_p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        cap_p.paragraph_format.first_line_indent = Cm(0)
+        cap_p.paragraph_format.space_before = Pt(1.5 if compact_appendix else 3.5)
+        cap_p.paragraph_format.space_after = Pt(0.5 if compact_appendix else 1.5)
+        cap_p.paragraph_format.keep_with_next = True
+        rc = cap_p.add_run(caption)
+        style_run(rc, size_pt=11.0 if compact_appendix else 11.5, bold=True)
+        if register_in_lot:
+            bm_tbl = attach_bookmark(cap_p, "_TblRef")
+            TABLE_REGISTRY.append((bm_tbl, caption))
 
     tbl = doc.add_table(rows=1 + len(rows), cols=len(headers))
     tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
@@ -579,10 +702,21 @@ def add_bw_table(
         )
     )
 
-    pad_v = "0" if compact_appendix else "16"
-    pad_h = "28" if compact_appendix else "50"
-    cell_ls = 0.94 if compact_appendix else 1.02
-    cell_sp = 0.0 if compact_appendix else 0.2
+    if appendix_readable:
+        pad_v = "20"
+        pad_h = "55"
+        cell_ls = 1.10
+        cell_sp = 0.2
+    elif compact_appendix:
+        pad_v = "0"
+        pad_h = "28"
+        cell_ls = 0.94
+        cell_sp = 0.0
+    else:
+        pad_v = "16"
+        pad_h = "50"
+        cell_ls = 1.02
+        cell_sp = 0.2
 
     def format_cell(cell, val: str, is_hdr: bool, width_cm: Optional[float], center_col: bool):
         tcPr = cell._tc.get_or_add_tcPr()
@@ -667,8 +801,44 @@ def add_figure(
     FIGURE_REGISTRY.append((bm_fig, caption))
 
 
+def add_ui_single_figure(
+    doc: Document,
+    image_path: Path,
+    caption: str,
+    width_cm: float = 13.4,
+) -> None:
+    """Render a primary operational Web UI screenshot centered at readable single-column width with a clean 0.5pt border."""
+    if not image_path.is_file():
+        raise FileNotFoundError(f"Missing UI asset: {image_path}")
+    with Image.open(image_path) as im:
+        px_w, px_h = im.size
+    aspect = px_w / max(1, px_h)
+    final_w = width_cm
+    final_h = final_w / aspect
+
+    p_img = doc.add_paragraph()
+    p_img.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p_img.paragraph_format.first_line_indent = Cm(0)
+    p_img.paragraph_format.space_before = Pt(3.5)
+    p_img.paragraph_format.space_after = Pt(1.5)
+    p_img.paragraph_format.keep_with_next = True
+    r_pic = p_img.add_run()
+    r_pic.add_picture(str(image_path), width=Cm(round(final_w, 2)), height=Cm(round(final_h, 2)))
+    apply_picture_border_05pt(r_pic)
+
+    p_cap = doc.add_paragraph(style="FigureCaption")
+    p_cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p_cap.paragraph_format.first_line_indent = Cm(0)
+    p_cap.paragraph_format.space_before = Pt(1)
+    p_cap.paragraph_format.space_after = Pt(4.0)
+    rc = p_cap.add_run(caption)
+    style_run(rc, size_pt=11.0, italic=True)
+    bm_fig = attach_bookmark(p_cap, "_FigRef")
+    FIGURE_REGISTRY.append((bm_fig, caption))
+
+
 def add_paired_ui_figures(doc: Document, pair_specs: Sequence[tuple[Path, str]]) -> None:
-    """Place pairs of related Web UI screenshots side-by-side at 7.6cm width each (2 per row, 4 per page)."""
+    """Place pairs of compact secondary Web UI screenshots side-by-side at 7.5cm width each with a clean 0.5pt border."""
     for idx in range(0, len(pair_specs), 2):
         chunk = pair_specs[idx : idx + 2]
         tbl = doc.add_table(rows=1, cols=2)
@@ -696,7 +866,7 @@ def add_paired_ui_figures(doc: Document, pair_specs: Sequence[tuple[Path, str]])
             with Image.open(img_path) as im:
                 px_w, px_h = im.size
             aspect = px_w / max(1, px_h)
-            w_cm = 7.6
+            w_cm = 7.5
             h_cm = w_cm / aspect
             if h_cm > 7.4:
                 h_cm = 7.4
@@ -720,7 +890,9 @@ def add_paired_ui_figures(doc: Document, pair_specs: Sequence[tuple[Path, str]])
             p_img.paragraph_format.space_before = Pt(2)
             p_img.paragraph_format.space_after = Pt(1)
             p_img.paragraph_format.keep_with_next = True
-            p_img.add_run().add_picture(str(img_path), width=Cm(round(w_cm, 2)), height=Cm(round(h_cm, 2)))
+            r_pic = p_img.add_run()
+            r_pic.add_picture(str(img_path), width=Cm(round(w_cm, 2)), height=Cm(round(h_cm, 2)))
+            apply_picture_border_05pt(r_pic)
 
             p_cap = cell.add_paragraph(style="FigureCaption")
             p_cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -804,7 +976,7 @@ def build_front_matter(doc: Document) -> tuple:
 
     p_toc_field = doc.add_paragraph(style="Normal")
     p_toc_field.paragraph_format.first_line_indent = Cm(0)
-    append_complex_field(p_toc_field, 'TOC \\o "1-2" \\h \\z \\u', placeholder="(Mục lục tự động cập nhật qua Microsoft Word)")
+    append_complex_field(p_toc_field, 'TOC \\o "1-3" \\h \\z \\u', placeholder="(Mục lục tự động cập nhật qua Microsoft Word)")
 
     add_h1(doc, "DANH MỤC HÌNH ẢNH", page_break_before=True)
     p_lof_anchor = doc.add_paragraph(style="Normal")
@@ -879,7 +1051,7 @@ def build_chapter_1(doc: Document) -> None:
         "Hiện thực pipeline, kiểm thử theo điều kiện ảnh, sửa thủ công và hướng dẫn sử dụng (CLO3): ",
         "Tích hợp AlprWebMvc (.NET 10, EF Core 10, RBAC 3 vai trò) với ONNX Runtime CPU (< 60 ms/ảnh) và bộ lọc phiên "
         "video PlateSessionCooldownFilter (21/21 unit tests); tổ chức bộ ảnh kiểm thử 04 điều kiện đo CER và độ trễ; "
-        "cài đặt sửa biển số thủ công phím tắt Alt+1..3 lưu vết kiểm toán và biên soạn hướng dẫn vận hành tại Phụ lục C.",
+        "cài đặt sửa biển số thủ công phím tắt Alt+1..3 lưu vết kiểm toán và biên soạn hướng dẫn vận hành tại Phụ lục 3.",
     )
     add_bullet(
         doc,
@@ -955,7 +1127,7 @@ def build_chapter_1(doc: Document) -> None:
     add_h2(doc, "1.6. Bố cục đồ án")
     add_p(
         doc,
-        "Ngoài Phần mở đầu, Tài liệu tham khảo và ba Phụ lục (đặc tả 08 bảng CSDL, danh mục 47 thủ tục/03 UDF và hướng dẫn "
+        "Ngoài Phần mở đầu, Tài liệu tham khảo và ba Phụ lục (Phụ lục 1 từ điển dữ liệu 08 bảng CSDL, Phụ lục 2 quy ước thủ tục lưu trữ kèm trích dẫn T-SQL và Phụ lục 3 hướng dẫn "
         "cài đặt, vận hành), nội dung chính của báo cáo gồm 04 chương: Chương 1 trình bày tổng quan bài toán, mục tiêu, phạm "
         "vi, lựa chọn công nghệ và dự toán; Chương 2 trình bày cơ sở lý thuyết về ASP.NET Core MVC (.NET 10), EF Core 10, "
         "chuẩn hóa 3NF/BCNF, cấu trúc B+Tree trên SQL Server 2025, phương pháp OOP và các giải thuật xử lý ảnh, chuỗi; "
@@ -1169,6 +1341,7 @@ def build_chapter_3(doc: Document) -> None:
     )
 
     add_h2(doc, "3.4. Sơ đồ luồng dữ liệu (DFD) các mức")
+    add_h3(doc, "3.4.1. Sơ đồ luồng dữ liệu mức bối cảnh (DFD Mức 0) và mức đỉnh (DFD Mức 1)")
     add_p(
         doc,
         "Tuân thủ quy tắc bảo toàn luồng dữ liệu theo ký hiệu Gane & Sarson (học phần INS360), hệ thống được mô hình hóa qua ba "
@@ -1179,19 +1352,21 @@ def build_chapter_3(doc: Document) -> None:
         doc,
         DIAG_DIR / "Hinh_3_3_DFD_Muc0.png",
         "Hình 3.3. Sơ đồ luồng dữ liệu mức bối cảnh (DFD Mức 0) giữa 03 tác nhân ngoài và Tiến trình 0",
-        height_cm=6.5,
+        height_cm=6.4,
     )
     add_p(
         doc,
-        "Tại DFD Mức 1 (Hình 3.4), Tiến trình 0 được phân rã đúng theo thứ tự 04 tiến trình chính của sơ đồ BFD, kết nối với "
-        "08 kho dữ liệu D1..D8 tương ứng 08 bảng vật lý trong khi giữ nguyên vẹn các luồng biên F1..F12.",
+        "Tại DFD Mức 1 (Hình 3.4), Tiến trình 0 được phân rã đúng theo thứ tự 04 tiến trình chính của sơ đồ BFD, tách rõ chiều "
+        "luồng vào/ra (F1 với F4, F2 với F5, F3 với F6, F7 với F9, F8 với F10, F11 với F12) và kết nối với 08 kho dữ liệu D1..D8 "
+        "tương ứng 08 bảng vật lý.",
     )
     add_figure(
         doc,
         DIAG_DIR / "Hinh_3_4_DFD_Muc1.png",
         "Hình 3.4. Sơ đồ luồng dữ liệu mức đỉnh (DFD Mức 1) gồm 04 tiến trình chính và 08 kho dữ liệu D1..D8",
-        height_cm=6.8,
+        height_cm=6.7,
     )
+    add_h3(doc, "3.4.2. Phân rã sơ đồ luồng dữ liệu chi tiết (DFD Mức 2)")
     add_p(
         doc,
         "Ở DFD Mức 2 (Hình 3.5a đến Hình 3.5d), bốn tiến trình mức 1 tiếp tục phân rã chi tiết thành 15 tiến trình lá: Nhánh 1 "
@@ -1204,39 +1379,40 @@ def build_chapter_3(doc: Document) -> None:
         doc,
         DIAG_DIR / "Hinh_3_5a_DFD_Muc2_Nhanh1.png",
         "Hình 3.5a. Sơ đồ DFD Mức 2, Nhánh 1: Quản lý truy cập & danh mục hệ thống (1.1 đến 1.4)",
-        height_cm=6.0,
+        height_cm=5.9,
     )
     add_figure(
         doc,
         DIAG_DIR / "Hinh_3_5b_DFD_Muc2_Nhanh2.png",
         "Hình 3.5b. Sơ đồ DFD Mức 2, Nhánh 2: Quản lý hồ sơ xe nội bộ & danh sách đen (2.1 đến 2.3)",
-        height_cm=5.4,
+        height_cm=5.3,
     )
     add_figure(
         doc,
         DIAG_DIR / "Hinh_3_5c_DFD_Muc2_Nhanh3.png",
         "Hình 3.5c. Sơ đồ DFD Mức 2, Nhánh 3: Nhận diện AI, đối sánh vào/ra & hậu kiểm cổng (3.1 đến 3.4)",
-        height_cm=6.2,
+        height_cm=6.1,
     )
     add_figure(
         doc,
         DIAG_DIR / "Hinh_3_5d_DFD_Muc2_Nhanh4.png",
         "Hình 3.5d. Sơ đồ DFD Mức 2, Nhánh 4: Tra cứu nhật ký, thống kê PCCC & thực nghiệm OCR (4.1 đến 4.4)",
-        height_cm=6.2,
+        height_cm=6.1,
     )
 
     add_h2(doc, "3.5. Thiết kế cơ sở dữ liệu trên MS SQL Server 2025")
+    add_h3(doc, "3.5.1. Mô hình dữ liệu quan niệm (CDM) và lược đồ quan hệ vật lý (Physical ERD)")
     add_p(
         doc,
         "Cơ sở dữ liệu được thiết kế từ mô hình quan niệm dữ liệu chuẩn Merise (CDM, Hình 3.6) sang lược đồ quan hệ vật lý "
-        "(Physical ERD trên MS SQL Server 2025, Hình 3.7) gồm 08 thực thể và 10 mối kết hợp, trong đó NhatKyVaoRa có liên kết "
-        "tự tham chiếu MaLuotVaoLienKet nối lượt RA về đúng lượt VÀO đang mở.",
+        "(Physical ERD trên MS SQL Server 2025, Hình 3.7; tệp mô hình nguồn SAP PowerDesigner 16.7 lưu tại designs/) gồm 08 "
+        "thực thể và 10 mối kết hợp, trong đó NhatKyVaoRa có liên kết tự tham chiếu MaLuotVaoLienKet nối lượt RA về đúng lượt VÀO đang mở.",
     )
     add_figure(
         doc,
         DIAG_DIR / "Hinh_3_6_CDM_Merise.png",
         "Hình 3.6. Mô hình dữ liệu quan niệm (CDM chuẩn Merise) gồm 08 thực thể và 10 mối kết hợp",
-        height_cm=7.3,
+        height_cm=8.1,
     )
     add_p(
         doc,
@@ -1251,14 +1427,21 @@ def build_chapter_3(doc: Document) -> None:
         doc,
         DIAG_DIR / "Hinh_3_7_ERD_VatLy.png",
         "Hình 3.7. Lược đồ quan hệ vật lý (Physical ERD) gồm 08 bảng của DB_NhanDienBienSo trên MS SQL Server 2025",
-        height_cm=7.6,
+        height_cm=9.4,
+    )
+    add_h3(doc, "3.5.2. Mô tả các bảng thực thể, chỉ mục B+Tree và Trigger giao dịch")
+    add_p(
+        doc,
+        "Bảng 3.5 tóm tắt cấu trúc khóa và vai trò lưu trữ của 08 bảng thực thể. Hệ thống cài đặt 04 chỉ mục vật lý B+Tree "
+        "(Bảng 3.6), 03 Trigger giao dịch (Bảng 3.7), 47 Stored Procedures (41 thủ tục danh mục và 06 thủ tục nghiệp vụ) cùng "
+        "03 UDF (Phụ lục 2) và phân quyền RBAC gồm Role_QuanTriVien, Role_NhanVienTrucCong (cấp GRANT EXECUTE thủ tục cổng, "
+        "áp DENY DELETE trên NhatKyVaoRa và DENY UPDATE, DELETE trên LichSuSuaBienSo).",
     )
     add_p(
         doc,
-        "Bảng 3.5 tóm tắt cấu trúc khóa của 08 bảng (đặc tả từng cột xem Phụ lục A). Hệ thống cài đặt 04 chỉ mục vật lý B+Tree "
-        "(Bảng 3.6), 03 Trigger giao dịch (Bảng 3.7), 47 Stored Procedures cùng 03 UDF (Phụ lục B) và phân quyền RBAC gồm "
-        "Role_QuanTriVien, Role_NhanVienTrucCong (cấp GRANT EXECUTE thủ tục cổng, áp DENY DELETE trên NhatKyVaoRa và DENY "
-        "UPDATE, DELETE trên LichSuSuaBienSo).",
+        "Ghi chú: Đặc tả từ điển dữ liệu chi tiết về kiểu dữ liệu, miền giá trị và ràng buộc toàn vẹn của đầy đủ 67 thuộc tính "
+        "thuộc 08 bảng cơ sở dữ liệu được trình bày tại Phụ lục 1.",
+        italic=True,
     )
     add_bw_table(
         doc,
@@ -1286,15 +1469,13 @@ def build_chapter_3(doc: Document) -> None:
     )
 
     add_h2(doc, "3.6. Thiết kế kiến trúc OOP tầng AI và giao diện ứng dụng Web .NET 10 thực tế")
+    add_h3(doc, "3.6.1. Thiết kế các lớp OOP dịch vụ AI và ánh xạ tuyến điều khiển Web MVC")
     add_p(
         doc,
         "Tại dịch vụ alpr_ai_service, 06 lớp cụ thể (FrameRingBuffer, PlateSessionCooldownFilter, YoloOnnxPlateDetector, "
         "PlatePreprocessor, OnnxPlateOcr, VnPlateFsmPostProcessor) hiện thực hóa 06 giao diện ABC ở Mục 2.4 với độ phức tạp "
         "tiệm cận Big-O tổng hợp tại Bảng 3.8. Tại ứng dụng AlprWebMvc (.NET 10), 12 Controllers ánh xạ tới hệ thống Razor "
-        "Views (.cshtml) tại Bảng 3.9: trên /GateMonitor, tệp video tải lên được gửi tới POST /api/v1/recognize-video lấy mẫu "
-        "~3 FPS qua FrameRingBuffer và gộp phiên 7,0 giây bằng PlateSessionCooldownFilter trước khi gọi sp_GhiNhanVaDoiSanhVaoRa; "
-        "trên /NhatKyVaoRas, bộ lọc tuThoiGian, denThoiGian kết nối trực tiếp tham số thời gian của sp_TraCuuNhatKyDaNang. Các "
-        "Hình 3.8 đến Hình 3.15 minh họa 08 màn hình vận hành thực tế đã che biển số định danh.",
+        "Views (.cshtml) tại Bảng 3.9, kết nối đồng bộ dịch vụ FastAPI (:8000) và hệ thống Stored Procedure trên MS SQL Server 2025.",
     )
     add_bw_table(
         doc,
@@ -1313,17 +1494,74 @@ def build_chapter_3(doc: Document) -> None:
         font_pt=10.5,
     )
 
-    ui_figures = [
-        (UI_DIR / "UI_01_Login.png", "Hình 3.8. Giao diện đăng nhập xác thực Cookie và mã băm SHA-256 (/Account/Login)"),
-        (UI_DIR / "UI_02_Dashboard_PCCC.png", "Hình 3.9. Giao diện thống kê lưu lượng 24 giờ và cảnh báo PCCC (/Dashboard)"),
-        (UI_DIR / "UI_03_GateMonitor.png", "Hình 3.10. Giao diện trực cổng xử lý ảnh/video Cooldown 7s (/GateMonitor)"),
-        (UI_DIR / "UI_04_NhatKyVaoRas.png", "Hình 3.11. Giao diện tra cứu nhật ký theo biển số và thời gian (/NhatKyVaoRas)"),
-        (UI_DIR / "UI_05_AuditLog.png", "Hình 3.12. Giao diện nhật ký hậu kiểm sửa biển số thủ công (/NhatKyVaoRas/AuditLog)"),
-        (UI_DIR / "UI_06_OcrBenchmark.png", "Hình 3.13. Giao diện thực nghiệm Ablation 15 ảnh mẫu (/OcrBenchmark)"),
-        (UI_DIR / "UI_07_CRUD_PhuongTien.png", "Hình 3.14. Giao diện quản trị phương tiện đăng ký nội bộ (/PhuongTienDangKys)"),
-        (UI_DIR / "UI_08_CRUD_DanhSachDen.png", "Hình 3.15. Giao diện quản trị biển số cảnh báo Danh sách đen (/DanhSachDens)"),
-    ]
-    add_paired_ui_figures(doc, ui_figures)
+    add_h3(doc, "3.6.2. Thiết kế và minh họa các giao diện vận hành thực tế")
+    add_p(
+        doc,
+        "Nhóm giao diện xác thực và hậu kiểm đảm nhiệm kiểm soát phiên đăng nhập cùng tra cứu lịch sử hiệu chỉnh biển số sau ca "
+        "trực (Hình 3.8 và Hình 3.9). Trang /Account/Login đối chiếu mật khẩu băm SHA-256 để cấp Cookie phân quyền 03 vai trò, "
+        "còn trang /NhatKyVaoRas/AuditLog trích xuất từ bảng LichSuSuaBienSo các thông tin biển trước sửa, sau sửa, lý do và "
+        "thời gian thao tác ở chế độ chỉ đọc đối với ca trực.",
+    )
+    add_paired_ui_figures(
+        doc,
+        [
+            (UI_DIR / "UI_01_Login.png", "Hình 3.8. Giao diện đăng nhập xác thực Cookie và mã băm SHA-256 (/Account/Login)"),
+            (UI_DIR / "UI_05_AuditLog.png", "Hình 3.9. Giao diện nhật ký hậu kiểm sửa biển số thủ công (/NhatKyVaoRas/AuditLog)"),
+        ],
+    )
+    add_p(
+        doc,
+        "Nhóm giao diện vận hành làn cổng phục vụ nhân viên trực cổng xử lý phương tiện thời gian thực và tra cứu lịch sử thông "
+        "hành (Hình 3.10 và Hình 3.11). Tại /GateMonitor, hệ thống nhận ảnh tĩnh hoặc video cổng (lấy mẫu ~3 FPS, gộp phiên "
+        "Cooldown 7 giây), tự động lấy nguồn động lực xăng/điện EV từ PhuongTienDangKy cho xe nội bộ, đối sánh Vào/Ra 3 lớp và "
+        "hỗ trợ phím tắt Alt+1..3 sửa tay nhanh; tại /NhatKyVaoRas, bộ lọc theo biển số, tìm mờ Levenshtein (d <= 2) và khoảng "
+        "thời gian khai thác trực tiếp chỉ mục phủ B+Tree.",
+    )
+    add_ui_single_figure(
+        doc,
+        UI_DIR / "UI_03_GateMonitor.png",
+        "Hình 3.10. Giao diện trực cổng xử lý ảnh/video Cooldown 7s (/GateMonitor)",
+        width_cm=12.6,
+    )
+    add_ui_single_figure(
+        doc,
+        UI_DIR / "UI_04_NhatKyVaoRas.png",
+        "Hình 3.11. Giao diện tra cứu nhật ký theo biển số và thời gian (/NhatKyVaoRas)",
+        width_cm=12.6,
+    )
+    add_p(
+        doc,
+        "Nhóm giao diện giám sát điều hành và thực nghiệm cung cấp số liệu mật độ bãi đỗ cùng công cụ kiểm thử mô hình trực quan "
+        "cho cán bộ an ninh PCCC và quản trị viên (Hình 3.12 và Hình 3.13). Trang /Dashboard dựng biểu đồ lưu lượng 24 giờ bằng "
+        "Chart.js cục bộ kèm thanh cảnh báo trần xe điện PCCC từng khu vực, còn trang /OcrBenchmark cho phép bật/tắt Tiền xử lý, "
+        "Hậu xử lý FSM trên 15 ảnh mẫu (che số giữa biển) và đối chiếu thống kê sai số từ 14 lượt nhật ký CSDL mẫu.",
+    )
+    add_ui_single_figure(
+        doc,
+        UI_DIR / "UI_02_Dashboard_PCCC.png",
+        "Hình 3.12. Giao diện thống kê lưu lượng 24 giờ và cảnh báo PCCC (/Dashboard)",
+        width_cm=12.6,
+    )
+    add_ui_single_figure(
+        doc,
+        UI_DIR / "UI_06_OcrBenchmark.png",
+        "Hình 3.13. Giao diện thực nghiệm Ablation 15 ảnh mẫu (/OcrBenchmark)",
+        width_cm=12.6,
+    )
+    add_p(
+        doc,
+        "Nhóm giao diện quản trị danh mục cho phép cập nhật hồ sơ phương tiện nội bộ dài hạn và danh sách biển số cảnh báo an "
+        "ninh qua các thủ tục lưu trữ CRUD chuẩn hóa (Hình 3.14 và Hình 3.15). Trang /PhuongTienDangKys quản lý thông tin chủ "
+        "xe, loại xe, màu sơn, nguồn động lực xăng/điện EV và tự động bắt thông báo chặn từ Trigger nếu biển số đang thuộc danh "
+        "sách đen mức từ 2 trở lên tại /DanhSachDens.",
+    )
+    add_paired_ui_figures(
+        doc,
+        [
+            (UI_DIR / "UI_07_CRUD_PhuongTien.png", "Hình 3.14. Giao diện quản trị phương tiện đăng ký nội bộ (/PhuongTienDangKys)"),
+            (UI_DIR / "UI_08_CRUD_DanhSachDen.png", "Hình 3.15. Giao diện quản trị biển số cảnh báo Danh sách đen (/DanhSachDens)"),
+        ],
+    )
 
     add_h2(doc, "3.7. Thực nghiệm định lượng và phản biện lỗi nhận dạng OCR (CLO3 & CLO4)")
     add_h3(doc, "3.7.1. Đối chứng lựa chọn mô hình nhận diện OCR trên CPU")
@@ -1343,14 +1581,14 @@ def build_chapter_3(doc: Document) -> None:
         font_pt=10.5,
     )
 
-    add_h3(doc, "3.7.2. Thực nghiệm Ablation 60 lượt đo trên 15 ảnh thực tế và biến đổi quang học có kiểm soát")
+    add_h3(doc, "3.7.2. Thực nghiệm Ablation 60 lượt đo trên bộ dữ liệu 04 điều kiện ảnh")
     add_p(
         doc,
-        "Hệ thống thực hiện phép thử Ablation trên 15 ảnh biển số thực tế ban ngày đủ sáng cùng ba nhóm biến đổi quang học có "
-        "kiểm soát trên chính 15 ảnh này (thiếu sáng gamma 2,3; ngược sáng lóa cục bộ; mờ nghiêng góc 8,5 độ), tạo thành 60 mẫu "
-        "đo chéo qua 04 cấu hình bật/tắt Tiền xử lý và Hậu xử lý FSM (đóng gói cục bộ tại datasets/bo_anh_test_4_dieu_kien/ kèm "
-        "ground_truth.csv và video kiểm thử luồng 02 xe qua cổng demo_gate_clip.mp4). Bộ kiểm thử đơn vị test_fsm_and_algorithms.py "
-        "cũng vượt qua đủ 21/21 bài kiểm thử.",
+        "Hệ thống thực hiện phép thử Ablation trực tiếp trên bộ dữ liệu 04 điều kiện ảnh lưu cục bộ tại "
+        "datasets/bo_anh_test_4_dieu_kien/ gồm 01_BanNgay (15 ảnh ban ngày rõ nét), 02_BanDem (15 ảnh thiếu sáng gamma 2,3), "
+        "03_BienNghieng (15 ảnh xoay nghiêng góc 8,5 độ) và 04_BienBan_CheKhuat (15 ảnh làm mờ và bùn che khuất cục bộ), đối "
+        "chiếu với tệp nhãn chuẩn ground_truth.csv qua 04 cấu hình bật/tắt Tiền xử lý và Hậu xử lý FSM (60 mẫu x 4 chế độ) kèm "
+        "video kiểm thử luồng 02 xe qua cổng demo_gate_clip.mp4. Bộ kiểm thử đơn vị test_fsm_and_algorithms.py vượt qua đủ 21/21 bài kiểm thử.",
     )
     add_bw_table(
         doc,
@@ -1364,12 +1602,16 @@ def build_chapter_3(doc: Document) -> None:
         doc,
         "Từ số liệu Bảng 3.11 và mẫu kết quả đã che thông tin định danh phương tiện (Hình 3.16), ba nhận xét phản biện theo "
         "chuẩn CLO4 được rút ra: (1) Positional FSM nâng tỷ lệ chuẩn hóa đúng khuôn dạng dấu gạch, dấu chấm biển Việt Nam từ 0% "
-        "lên 100% ở nhóm đủ sáng (CER = 0,00%, trễ 29,60 ms) và giữ đúng quy cách trên mọi mẫu đọc đúng ở 3 nhóm quang học khó; "
-        "(2) ở nhóm mờ nghiêng 8,5 độ, bật cố định tiền xử lý làm độ chính xác giảm nhẹ từ 66,7% (chỉ FSM) xuống 60,0% (CER tăng "
-        "từ 19,20% lên 20,00%) do mô hình OCR nhạy với nhiễu nội suy xoay ảnh khi độ sáng gốc chưa quá tối; (3) các cặp nhầm "
-        "nhiều nhất khi ảnh xấu gồm 3 -> 5 (4 lần), 0 -> 1 (3 lần), E -> F (3 lần), 2 -> 7 (2 lần) và Y -> V (2 lần) đều thuộc "
-        "cùng miền số hoặc cùng miền chữ nên vượt quá giới hạn tự sửa của FSM cú pháp, khẳng định vai trò cần thiết của tìm mờ "
-        "Levenshtein (d <= 2) và sửa tay lưu vết kiểm toán.",
+        "lên 100% ở nhóm 01_BanNgay (CER = 0,00%, trễ 42,73 ms), 73,3% ở 02_BanDem và giữ đúng quy cách trên mọi mẫu đọc đúng "
+        "ở cả 04 điều kiện; (2) lớp PlatePreprocessor đảm nhiệm vai trò kép gồm định lượng chỉ số chất lượng DieuKienAnh (1..5) "
+        "lưu vào NhatKyVaoRa phục vụ thống kê sai số SQL (sp_ThongKeSaiSoOCRTheoDieuKienAnh) và biến đổi bù sáng Gamma LUT, nắn "
+        "nghiêng Canny có ngưỡng kiểm soát (AlprGatePipeline chỉ chọn ảnh tăng cường khi độ tin cậy OCR vượt ảnh gốc trên 1,5%). "
+        "Do mô hình đầu-cuối cct-xs-v2 đã học đặc trưng đa độ sáng khi huấn luyện nên cơ chế gác cổng theo ngưỡng tin cậy giúp "
+        "bảo toàn kết quả trên 01_BanNgay, 02_BanDem và 04_BienBan_CheKhuat, riêng trên 03_BienNghieng một mẫu bị nhiễu nội suy "
+        "xoay ảnh vượt nhẹ ngưỡng chọn làm độ chính xác giảm từ 73,3% (chỉ FSM, CER = 16,00%) xuống 66,7% (CER = 16,80%); "
+        "(3) các cặp nhầm nhiều nhất khi ảnh xấu gồm 2 -> 7 (4 lần), 3 -> 5 (3 lần), F -> G (3 lần), 1 -> 0 (3 lần), 7 -> 6 "
+        "(3 lần) và Y -> V (3 lần) đều thuộc cùng miền số hoặc cùng miền chữ nên vượt quá giới hạn tự sửa của FSM cú pháp, khẳng "
+        "định vai trò cần thiết của tìm mờ Levenshtein (d <= 2) và sửa tay lưu vết kiểm toán.",
     )
     masked_imgs = sorted(MASKED_DIR.glob("masked_*.jpg"))[:4]
     add_masked_grid_figure(
@@ -1437,7 +1679,7 @@ def build_chapter_4(doc: Document) -> None:
         doc,
         "Thực nghiệm định lượng, phản biện giới hạn hậu xử lý (CLO4) và bảo mật dữ liệu: ",
         "Tổ chức bộ kiểm thử 04 điều kiện kèm video luồng 02 xe qua cổng, thực hiện 60 lượt đo Ablation và phản biện 05 ca biên "
-        "chỉ rõ giới hạn của OCR và FSM cú pháp, trình bày báo cáo thống nhất 04 chương kèm Phụ lục C hướng dẫn vận hành và che "
+        "chỉ rõ giới hạn của OCR và FSM cú pháp, trình bày báo cáo thống nhất 04 chương kèm Phụ lục 3 hướng dẫn vận hành và che "
         "ẩn biển số thật trên toàn bộ tài liệu công bố.",
     )
     add_bw_table(
@@ -1452,8 +1694,9 @@ def build_chapter_4(doc: Document) -> None:
     add_h2(doc, "4.2. Hạn chế thực tế")
     add_p(
         doc,
-        "Quá trình kiểm thử chỉ ra bốn hạn chế cần tiếp tục cải thiện: (1) bật cố định bước tiền xử lý ảnh làm giảm nhẹ độ chính "
-        "xác trên nhóm ảnh mờ nghiêng (từ 66,7% xuống 60,0%) do nhiễu nội suy xoay ảnh tác động lên đầu vào mô hình OCR; "
+        "Quá trình kiểm thử chỉ ra bốn hạn chế cần tiếp tục cải thiện: (1) trên nhóm ảnh biển số nghiêng 8,5 độ (03_BienNghieng), "
+        "bước xoay nắn phẳng Canny làm giảm nhẹ độ chính xác từ 73,3% (chỉ FSM) xuống 66,7% khi một mẫu bị nhiễu nội suy vượt "
+        "ngưỡng chọn tin cậy +1,5% của mô hình đầu-cuối cct-xs-v2; "
         "(2) nhánh chuỗi 8 ký tự của FSM còn khả năng va chạm giữa mô tô 2 dòng 4 số cũ và ô tô 1 dòng 5 số khi ký tự đầu bị ốc "
         "vít che thành mã giả 02; (3) phép xoay phẳng 2D (-15..+15 độ) chưa khôi phục được biến dạng phối cảnh xiên ngang góc "
         "lớn; và (4) hệ thống mới xử lý tệp ảnh/video tải lên theo phiên, chưa chạy tiến trình thu luồng RTSP nền 24/7 nối rơ-le barrier.",
@@ -1462,9 +1705,9 @@ def build_chapter_4(doc: Document) -> None:
     add_h2(doc, "4.3. Hướng phát triển cụ thể")
     add_bullet(
         doc,
-        "1. Tiền xử lý thích ứng có ngưỡng kiểm soát: ",
-        "Chỉ kích hoạt Gamma LUT hoặc xoay nắn Canny khi độ sáng nằm ngoài dải [70..215] hoặc góc nghiêng vượt ngưỡng rõ rệt, "
-        "giữ nguyên ảnh cắt gốc ở điều kiện tương phản trung bình để khắc phục mức giảm 6,7% trên ảnh mờ nghiêng.",
+        "1. Siết ngưỡng kích hoạt tiền xử lý có điều kiện cho mô hình OCR đầu-cuối: ",
+        "Tăng ngưỡng chênh lệch độ tin cậy chọn ảnh xoay nắn từ +1,5% lên +5,0% và chỉ kích hoạt xoay Canny khi góc lệch ước "
+        "lượng vượt 12 độ hoặc độ sáng ngoài dải [70..215], giữ nguyên ảnh cắt gốc ở góc nghiêng nhỏ để bảo toàn mức 73,3% trên 03_BienNghieng.",
     )
     add_bullet(
         doc,
@@ -1492,6 +1735,31 @@ def build_chapter_4(doc: Document) -> None:
     )
 
 
+def extract_verbatim_tsql_excerpts() -> tuple[str, str, str]:
+    """Read 3 verbatim T-SQL excerpts directly from DB_NhanDienBienSo.sql so Appendix 2 never drifts from source."""
+    sql_lines = (ROOT / "DB_NhanDienBienSo.sql").read_text(encoding="utf-8").splitlines()
+
+    def slice_block(start_prefix: str, end_go_after_prefix: Optional[str] = None) -> List[str]:
+        s_idx = next(i for i, ln in enumerate(sql_lines) if ln.strip().startswith(start_prefix))
+        cur = s_idx
+        if end_go_after_prefix:
+            cur = next(i for i in range(s_idx, len(sql_lines)) if sql_lines[i].strip().startswith(end_go_after_prefix))
+        e_idx = next(i for i in range(cur, len(sql_lines)) if sql_lines[i].strip() == "GO")
+        return sql_lines[s_idx : e_idx + 1]
+
+    idx_1 = slice_block("CREATE NONCLUSTERED INDEX IX_NhatKyVaoRa_DoiSanhBienSo")
+    idx_4 = slice_block("CREATE NONCLUSTERED INDEX IX_DanhSachDen_DangKichHoat")
+    excerpt_indexes = "\n".join(idx_1 + [""] + idx_4)
+
+    trg_block = slice_block("CREATE OR ALTER TRIGGER trg_KiemTraSucChuaVaCapNhatBaiXe", "END;")
+    excerpt_trigger = "\n".join(trg_block)
+
+    udf_block = slice_block("CREATE OR ALTER FUNCTION fn_TinhKhoangCachLevenshtein", "END;")
+    excerpt_levenshtein = "\n".join(udf_block)
+
+    return excerpt_indexes, excerpt_trigger, excerpt_levenshtein
+
+
 def build_references_and_appendices(doc: Document) -> None:
     add_h1(doc, "TÀI LIỆU THAM KHẢO", page_break_before=True)
     for ref in rcd.REFERENCES_LIST:
@@ -1505,64 +1773,132 @@ def build_references_and_appendices(doc: Document) -> None:
         r = p.add_run(ref)
         style_run(r, size_pt=12.0)
 
-    # PHỤ LỤC A
-    add_h1(doc, "PHỤ LỤC A. ĐẶC TẢ CHI TIẾT CẤU TRÚC 08 BẢNG CƠ SỞ DỮ LIỆU", page_break_before=True)
-    app_a_headers = ["STT", "Tên thuộc tính", "Kiểu dữ liệu", "Ràng buộc toàn vẹn", "Ý nghĩa lưu trữ"]
-    app_a_widths = [0.7, 2.85, 2.75, 3.95, 5.75]
-    for t_spec in rcd.APPENDIX_A_TABLES:
+    # PHỤ LỤC 1
+    add_h1(doc, "PHỤ LỤC 1. TỪ ĐIỂN DỮ LIỆU CHI TIẾT CỦA 08 BẢNG CƠ SỞ DỮ LIỆU", page_break_before=True)
+    add_p(doc, rcd.APPENDIX_1_INTRO, indent=True, size_pt=12.0, line_spacing=1.15)
+    app_1_headers = ["STT", "Tên thuộc tính", "Kiểu dữ liệu", "Ràng buộc toàn vẹn", "Ý nghĩa lưu trữ"]
+    app_1_widths = [0.9, 3.0, 2.8, 3.9, 5.4]
+    for t_spec in rcd.APPENDIX_1_TABLES:
+        add_appendix_subh(doc, t_spec["subheading"])
         add_bw_table(
             doc,
-            t_spec["caption"],
-            app_a_headers,
+            None,
+            app_1_headers,
             t_spec["rows"],
-            app_a_widths,
-            font_pt=10.5,
-            compact_appendix=True,
+            app_1_widths,
+            font_pt=11.0,
+            appendix_readable=True,
+            register_in_lot=False,
         )
 
-    # PHỤ LỤC B
-    add_h1(doc, "PHỤ LỤC B. DANH MỤC 47 THỦ TỤC LƯU TRỮ VÀ 03 HÀM NGƯỜI DÙNG ĐỊNH NGHĨA", page_break_before=True)
-    for tbl_spec in (rcd.APPENDIX_B_CRUD_TABLE, rcd.APPENDIX_B_BIZ_SPS, rcd.APPENDIX_B_UDFS):
-        add_bw_table(
-            doc,
-            tbl_spec["caption"],
-            tbl_spec["headers"],
-            tbl_spec["rows"],
-            tbl_spec["widths"],
-            font_pt=10.5,
-            compact_appendix=True,
-        )
+    # PHỤ LỤC 2
+    add_h1(doc, "PHỤ LỤC 2. QUY ƯỚC THỦ TỤC LƯU TRỮ VÀ TRÍCH DẪN MÃ NGUỒN T-SQL TIÊU BIỂU", page_break_before=True)
+    add_appendix_subh(doc, "2.1. Quy ước 41 thủ tục CRUD chuẩn và tóm tắt 06 thủ tục nghiệp vụ, 03 hàm UDF")
+    add_p(doc, rcd.APPENDIX_2_CRUD_PARAGRAPH, indent=True, size_pt=12.0, line_spacing=1.15)
+    add_bw_table(
+        doc,
+        None,
+        rcd.APPENDIX_2_SP_SUMMARY["headers"],
+        rcd.APPENDIX_2_SP_SUMMARY["rows"],
+        rcd.APPENDIX_2_SP_SUMMARY["widths"],
+        font_pt=10.5,
+        appendix_readable=True,
+        register_in_lot=False,
+    )
 
-    # PHỤ LỤC C
-    add_h1(doc, "PHỤ LỤC C. HƯỚNG DẪN CÀI ĐẶT, KHỞI CHẠY VÀ VẬN HÀNH HỆ THỐNG", page_break_before=True)
+    add_appendix_subh(doc, "2.2. Trích dẫn nguyên văn các cấu trúc cài đặt T-SQL tiêu biểu từ DB_NhanDienBienSo.sql")
+    ex_idx, ex_trg, ex_udf = extract_verbatim_tsql_excerpts()
+    add_code_box(
+        doc,
+        ex_idx,
+        title="Trích đoạn 2.2.1. Chỉ mục phủ B+Tree (IX_NhatKyVaoRa_DoiSanhBienSo) và Filtered Index (IX_DanhSachDen_DangKichHoat):",
+        keep_together=True,
+    )
+    add_code_box(
+        doc,
+        ex_trg,
+        title="Trích đoạn 2.2.2. Trigger giao dịch kiểm soát sức chứa quy đổi và trần xe điện PCCC (trg_KiemTraSucChuaVaCapNhatBaiXe):",
+        keep_together=False,
+    )
+    add_code_box(
+        doc,
+        ex_udf,
+        title="Trích đoạn 2.2.3. Hàm quy hoạch động khoảng cách chỉnh sửa Levenshtein trên VARBINARY(16) (fn_TinhKhoangCachLevenshtein):",
+        keep_together=True,
+    )
+
+    # PHỤ LỤC 3
+    add_h1(doc, "PHỤ LỤC 3. HƯỚNG DẪN CÀI ĐẶT, KHỞI CHẠY VÀ VẬN HÀNH HỆ THỐNG", page_break_before=True)
+    add_p(doc, rcd.APPENDIX_3_INTRO, indent=True, size_pt=12.0, line_spacing=1.15)
+
+    add_appendix_subh(doc, "3.1. Yêu cầu môi trường và khởi tạo CSDL")
+    for lead, rest in rcd.APPENDIX_3_PREREQS:
+        add_bullet(doc, lead, rest, size_pt=12.0, line_spacing=1.15)
+    add_code_box(
+        doc,
+        rcd.APPENDIX_3_CLI_DB_SETUP,
+        title="Trình tự lệnh PowerShell 5.1 khởi tạo CSDL và kiểm tra biên dịch:",
+        keep_together=True,
+    )
+
+    add_appendix_subh(doc, "3.2. Khởi chạy dịch vụ AI và ứng dụng Web")
     add_p(
         doc,
-        "1. Môi trường & CSDL: Windows 10/11 (PS 5.1), SQL Server 2022/2025 (localhost, TrustServerCertificate=True), .NET 10 SDK, "
-        "Python 3.11 (.venv). Nạp CSDL bằng lệnh sqlcmd -S localhost -C -i .\\DB_NhanDienBienSo.sql. "
-        "2. Khởi chạy: Thực thi .\\scripts\\start_demo.ps1 (FastAPI :8000, AlprWebMvc :5000); đăng nhập /Account/Login với tài khoản "
-        "minhtri_admin/123456 (Admin), an_ninh_pccc/123456789 (An ninh PCCC) hoặc baove_ca1/12345678 (Bảo vệ).",
-        indent=False,
-        size_pt=10.5,
-        line_spacing=1.0,
+        "Hệ thống hoạt động theo mô hình hai tiến trình cục bộ giao tiếp qua giao thức HTTP REST: dịch vụ nhận diện Python 3.11 "
+        "FastAPI cần được khởi chạy trước tại cổng 8000 (kiểm tra trạng thái trực tuyến tại http://127.0.0.1:8000/health), sau đó "
+        "khởi chạy ứng dụng Web quản trị AlprWebMvc tại cổng 5000:",
+        indent=True,
+        size_pt=12.0,
+        line_spacing=1.15,
     )
-    add_bw_table(
+    add_code_box(
         doc,
-        rcd.APPENDIX_C_TESTSET_TABLE["caption"],
-        rcd.APPENDIX_C_TESTSET_TABLE["headers"],
-        rcd.APPENDIX_C_TESTSET_TABLE["rows"],
-        rcd.APPENDIX_C_TESTSET_TABLE["widths"],
-        font_pt=10.5,
-        compact_appendix=True,
+        rcd.APPENDIX_3_CLI_STARTUP,
+        title="Lệnh khởi chạy hệ thống (tự động hoặc tách 02 cửa sổ dịch vụ):",
+        keep_together=True,
     )
-    add_bw_table(
+    add_p(
         doc,
-        rcd.APPENDIX_C_WORKFLOW_TABLE["caption"],
-        rcd.APPENDIX_C_WORKFLOW_TABLE["headers"],
-        rcd.APPENDIX_C_WORKFLOW_TABLE["rows"],
-        rcd.APPENDIX_C_WORKFLOW_TABLE["widths"],
-        font_pt=10.5,
-        compact_appendix=True,
+        "Sau khi máy chủ Kestrel báo lắng nghe tại http://127.0.0.1:5000, mở trình duyệt truy cập trang /Account/Login và sử dụng "
+        "một trong ba tài khoản mẫu theo đúng phân quyền RBAC đã nạp sẵn trong bảng NhanVien:",
+        indent=True,
+        size_pt=12.0,
+        line_spacing=1.15,
     )
+    for lead, rest in rcd.APPENDIX_3_ACCOUNTS:
+        add_bullet(doc, lead, rest, size_pt=12.0, line_spacing=1.15)
+
+    add_appendix_subh(doc, "3.3. Cấu trúc bộ dữ liệu kiểm thử 04 điều kiện")
+    add_p(
+        doc,
+        "Để phục vụ thực nghiệm đối chứng Ablation (Mục 3.7) mà vẫn tuân thủ quy tắc không đẩy ảnh biển số thật chưa che lên kho "
+        "mã nguồn công khai, bộ dữ liệu kiểm thử cục bộ được tổ chức theo cây thư mục sau:",
+        indent=True,
+        size_pt=12.0,
+        line_spacing=1.15,
+    )
+    add_code_box(doc, rcd.APPENDIX_3_DATASET_TREE, keep_together=True)
+    add_p(
+        doc,
+        "Khi cần tái lập phép đo hàng loạt từ dòng lệnh, người vận hành kích hoạt dịch vụ FastAPI (:8000) và chạy kịch bản "
+        ".\\.venv\\Scripts\\python.exe .\\scripts\\run_benchmark.py hoặc sử dụng trực tiếp giao diện trực quan tại tuyến /OcrBenchmark.",
+        indent=True,
+        size_pt=12.0,
+        line_spacing=1.15,
+    )
+
+    add_appendix_subh(doc, "3.4. Hướng dẫn thao tác vận hành theo vai trò")
+    for lead, rest in rcd.APPENDIX_3_ROLE_WORKFLOWS:
+        p_step = doc.add_paragraph(style="Normal")
+        p_step.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+        p_step.paragraph_format.first_line_indent = Cm(0)
+        p_step.paragraph_format.space_before = Pt(2.0)
+        p_step.paragraph_format.space_after = Pt(2.5)
+        p_step.paragraph_format.line_spacing = 1.15
+        r_lead = p_step.add_run(lead)
+        style_run(r_lead, size_pt=12.0, bold=True)
+        r_rest = p_step.add_run(rest)
+        style_run(r_rest, size_pt=12.0, bold=False)
 
 
 def self_audit_docx(docx_path: Path) -> None:
@@ -1630,9 +1966,13 @@ def self_audit_docx(docx_path: Path) -> None:
         if in_refs and re.search(r"(?i)\.(?:pdf|pptx|docx|md)\b", line):
             raise AssertionError(f"Raw filename leaked inside TÀI LIỆU THAM KHẢO: {line}")
 
+    if len(TABLE_REGISTRY) != 17 or any(not cap.startswith(("Bảng 1.", "Bảng 2.", "Bảng 3.", "Bảng 4.")) for _, cap in TABLE_REGISTRY):
+        raise AssertionError(f"DANH MỤC BẢNG registry must hold only main-body tables Bảng 1.1..4.1, got: {[c for _, c in TABLE_REGISTRY]}")
+
     print(
         f"[SELF-AUDIT PASS] {docx_path.name}: {len(paras)} paragraphs, "
-        f"{len(media_files)} media files, 0 empty spacers, 0 landmines, 0 drift/pompous words, 0 raw plates."
+        f"{len(media_files)} media files, LOT={len(TABLE_REGISTRY)} main-body tables, "
+        f"0 empty spacers, 0 landmines, 0 drift/pompous words, 0 raw plates."
     )
 
 

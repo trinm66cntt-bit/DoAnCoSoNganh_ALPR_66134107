@@ -1,0 +1,121 @@
+// =============================================================================
+// DBML Schema: DB_NhanDienBienSo (MS SQL Server 2025 - 08 Tables 3NF/BCNF)
+// Do An Co So Nganh CNTT - Truong Dai hoc Nha Trang (NTU) - MSSV: 66134107
+// =============================================================================
+
+Project DB_NhanDienBienSo {
+  database_type: 'MSSQL'
+  Note: 'He thong Nhan dien Bien so Xe Ra/Vao Cong (ALPR - NTU)'
+}
+
+Table LoaiPhuongTien {
+  MaLoaiPT varchar(10) [pk, not null]
+  TenLoaiPT nvarchar(60) [unique, not null]
+  SoDongBienMacDinh tinyint [not null, default: 2]
+  HeSoChiemCho tinyint [not null, default: 1]
+  MoTa nvarchar(200)
+}
+
+Table KhuVucBaiXe {
+  MaKhuVuc varchar(10) [pk, not null]
+  TenKhuVuc nvarchar(100) [unique, not null]
+  SucChuaQuyDoi smallint [not null]
+  GioiHanXeDienPCCC smallint [not null]
+  SoChoDangChiem smallint [not null, default: 0]
+  SoXeDienDangDo smallint [not null, default: 0]
+  TrangThaiKhuVuc tinyint [not null, default: 1]
+}
+
+Table CongKiemSoat {
+  MaCong varchar(10) [pk, not null]
+  TenCong nvarchar(100) [not null]
+  HuongLan tinyint [not null]
+  DiaChiLuonCamera varchar(255) [not null]
+  TrangThaiHoatDong tinyint [not null, default: 1]
+  MaKhuVuc varchar(10) [not null, ref: > KhuVucBaiXe.MaKhuVuc]
+}
+
+Table NhanVien {
+  MaNV varchar(10) [pk, not null]
+  HoTen nvarchar(80) [not null]
+  DienThoai varchar(15) [unique, not null]
+  Email varchar(100)
+  TenDangNhap varchar(40) [unique, not null]
+  MatKhauBam varchar(128) [not null]
+  VaiTro tinyint [not null, default: 2]
+  TrangThaiLamViec bit [not null, default: 1]
+}
+
+Table PhuongTienDangKy {
+  MaPT int [pk, increment, not null]
+  BienSoDangKy varchar(15) [unique, not null]
+  DinhDangBien tinyint [not null, default: 1]
+  HoTenNguoiDangKy nvarchar(80) [not null]
+  MaSoDinhDanh varchar(20) [not null]
+  DienThoaiLienHe varchar(15) [not null]
+  MauSacDangKy nvarchar(30) [not null]
+  NhanHieuXe nvarchar(50)
+  LoaiNhienLieu tinyint [not null, default: 1]
+  NgayHieuLuc date [not null]
+  NgayHetHan date
+  TrangThaiDangKy tinyint [not null, default: 1]
+  MaLoaiPT varchar(10) [not null, ref: > LoaiPhuongTien.MaLoaiPT]
+
+  Indexes {
+    (BienSoDangKy, TrangThaiDangKy) [name: 'IX_PhuongTienDangKy_HieuLuc']
+  }
+}
+
+Table DanhSachDen {
+  MaDSDen int [pk, increment, not null]
+  BienSoCanhBao varchar(15) [unique, not null]
+  MucDoCanhBao tinyint [not null, default: 2]
+  LyDoDuaVao nvarchar(255) [not null]
+  NgayCapNhat datetime2(0) [not null]
+  DangKichHoat bit [not null, default: 1]
+  MaNVTao varchar(10) [not null, ref: > NhanVien.MaNV]
+
+  Indexes {
+    BienSoCanhBao [name: 'IX_DanhSachDen_DangKichHoat']
+  }
+}
+
+Table NhatKyVaoRa {
+  MaNhatKy bigint [pk, increment, not null]
+  HuongVaoRa tinyint [not null]
+  ThoiGianQuaCong datetime2(0) [not null]
+  BienSoOCRGoc varchar(15)
+  BienSoHauXuLy varchar(15)
+  BienSoChinhThuc varchar(15) [not null]
+  DoTinCayOCR decimal(5,2) [not null, default: 0]
+  DieuKienAnh tinyint [not null, default: 1]
+  DoTreXuLyMs smallint [not null, default: 0]
+  LoaiNhienLieu tinyint [not null, default: 1]
+  MauXeNhanDien nvarchar(30)
+  DuongDanAnhToanCanh varchar(255) [not null]
+  DuongDanAnhBienSo varchar(255)
+  TrangThaiLuot tinyint [not null, default: 1]
+  CoCanhBao tinyint [not null, default: 0]
+  DaSuaTay bit [not null, default: 0]
+  MaLuotVaoLienKet bigint [ref: > NhatKyVaoRa.MaNhatKy]
+  MaCong varchar(10) [not null, ref: > CongKiemSoat.MaCong]
+  MaLoaiPT varchar(10) [not null, ref: > LoaiPhuongTien.MaLoaiPT]
+  MaNVTruc varchar(10) [not null, ref: > NhanVien.MaNV]
+  MaPTDangKy int [ref: > PhuongTienDangKy.MaPT]
+
+  Indexes {
+    (BienSoChinhThuc, HuongVaoRa, TrangThaiLuot, ThoiGianQuaCong) [name: 'IX_NhatKyVaoRa_DoiSanhBienSo']
+    (ThoiGianQuaCong, HuongVaoRa) [name: 'IX_NhatKyVaoRa_ThoiGianQuaCong']
+  }
+}
+
+Table LichSuSuaBienSo {
+  MaLichSuSua bigint [pk, increment, not null]
+  MaNhatKy bigint [not null, ref: > NhatKyVaoRa.MaNhatKy]
+  BienSoTruocSua varchar(15) [not null]
+  BienSoSauSua varchar(15) [not null]
+  LyDoSua nvarchar(200) [not null]
+  ThoiGianSua datetime2(0) [not null]
+  ThoiGianThaoTacGiay tinyint
+  MaNVSua varchar(10) [not null, ref: > NhanVien.MaNV]
+}

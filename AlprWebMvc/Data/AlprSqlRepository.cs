@@ -55,6 +55,25 @@ public class AlprSqlRepository
         return list;
     }
 
+    public async Task<byte?> GetActiveRegisteredFuelTypeAsync(string? bienSoChinhThuc)
+    {
+        if (string.IsNullOrWhiteSpace(bienSoChinhThuc))
+        {
+            return null;
+        }
+        var target = bienSoChinhThuc.Trim();
+        var today = DateTime.Today;
+        var rows = await _db.PhuongTienDangKys
+            .FromSqlRaw("EXEC dbo.PhuongTienDangKy_DS")
+            .AsNoTracking()
+            .ToListAsync();
+        var hit = rows.FirstOrDefault(r =>
+            string.Equals(r.BienSoDangKy?.Trim(), target, StringComparison.OrdinalIgnoreCase)
+            && r.TrangThaiDangKy == 1
+            && (!r.NgayHetHan.HasValue || r.NgayHetHan.Value.Date >= today));
+        return hit?.LoaiNhienLieu;
+    }
+
     public async Task<GateEventResult> RecordAndMatchGateEventAsync(
         string maCong,
         byte huongVaoRa,
