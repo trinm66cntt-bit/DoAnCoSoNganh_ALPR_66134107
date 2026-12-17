@@ -920,8 +920,8 @@ def build_hinh_3_1_bfd() -> SvgBuilder:
             292,
             "2. Quản lý hồ sơ xe\nnội bộ & danh sách đen",
             [
-                "2.1. Quản lý phương tiện\nđăng ký (PhuongTienDangKy)",
-                "2.2. Kiểm tra chặn đăng ký\nxe thuộc danh sách đen",
+                "2.1. Kiểm tra chặn đăng ký\nxe thuộc danh sách đen",
+                "2.2. Quản lý phương tiện\nđăng ký (PhuongTienDangKy)",
                 "2.3. Quản lý danh sách đen\ncảnh báo (DanhSachDen)",
             ],
         ),

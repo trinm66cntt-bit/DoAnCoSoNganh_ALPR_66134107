@@ -70,8 +70,8 @@
 18. **Mã hóa dữ liệu nhị phân sang chuỗi Base64** *(Học phần: NEC329 & SOT320)*
     Base64 là quy tắc mã hóa chuyển mỗi nhóm 3 byte dữ liệu nhị phân (24 bit) thành 4 ký tự ASCII in được, giúp nhúng an toàn tệp ảnh nhỏ vào bên trong văn bản JSON mà không bị lỗi ký tự điều khiển. Dịch vụ Python AI mã hóa ảnh toàn cảnh đã khoanh khung và ảnh cắt biển số JPEG sang chuỗi Base64 trong gói JSON trả về để `GateMonitorController` giải mã lưu thành tệp `.jpg` dưới `wwwroot/uploads/plates`.
 
-19. **Hệ thống phân giải tên miền DNS và đường hầm Cloudflare Tunnel** *(Học phần: NEC329)*
-    DNS (Domain Name System) là hệ thống phân giải tên miền dễ nhớ thành địa chỉ IP mạng, còn Cloudflare Tunnel (`cloudflared`) thiết lập kết nối mã hóa chiều đi từ máy trạm nội bộ ra biên Cloudflare để xuất bản Web qua HTTPS mà không cần mở cổng tường lửa router. Khi trình diễn từ xa, `cloudflared` nối tên miền `.id.vn` về cổng Web cục bộ `127.0.0.1:5000`, trong khi vẫn giữ kín cổng Python AI `:8000` và SQL Server `:1433` bên trong máy trạm.
+19. **Bộ giao thức TCP/IP, phân giải tên miền DNS và đường hầm Cloudflare Tunnel** *(Học phần: NEC329)*
+    Địa chỉ IP định danh trạm mạng còn giao thức TCP đảm bảo truyền luồng dữ liệu tin cậy qua từng cổng số hiệu, trong khi DNS phân giải tên miền thành địa chỉ IP và Cloudflare Tunnel thiết lập kết nối mã hóa chiều đi ra biên mạng mà không cần mở cổng tường lửa router. Trong hệ thống ALPR, ba tiến trình Web .NET 10, Python FastAPI và SQL Server giao tiếp cục bộ qua TCP/IP tại 127.0.0.1 (:5000, :8000, :1433), còn khi giám sát từ xa tiến trình cloudflared kết hợp DNS tên miền .id.vn chỉ ánh xạ cổng :5000 qua HTTPS và giữ cô lập cổng :8000 cùng :1433.
 
 ---
 
@@ -117,14 +117,14 @@
     Khoảng cách Levenshtein là số phép biến đổi đơn ký tự ít nhất (thêm, xóa hoặc thay thế) để biến chuỗi nguồn thành chuỗi đích, được tính bằng quy hoạch động trên hai hàng mảng trượt giúp giảm bộ nhớ phụ từ `O(n * m)` xuống `O(m)`. Giải thuật này được tự cài đồng bộ ở cả hàm Python `levenshtein_dp` (gợi ý Top-3 biển xe đang lưu trú có `d <= 2` cho phím tắt `Alt+1..3`) và hàm T-SQL `fn_TinhKhoangCachLevenshtein` (lưu hàng trạng thái trên mảng 16 byte nhị phân `VARBINARY(16)` để tìm mờ nhật ký và quét danh sách đen `d <= 1`).
 
 33. **Tỷ lệ lỗi ký tự CER và phép thực nghiệm đối chứng Ablation** *(Học phần: INS335)*
-    CER (Character Error Rate) là tỷ số giữa tổng khoảng cách Levenshtein của các chuỗi dự đoán so với nhãn chuẩn chia cho tổng số ký tự nhãn chuẩn, còn thực nghiệm Ablation là phương pháp bật, tắt có kiểm soát từng mô-đun xử lý trên cùng tập dữ liệu để đo đóng góp riêng và giới hạn của từng thành phần. Phân hệ `/OcrBenchmark` và Mục 3.7 của báo cáo thực hiện 60 lượt đo Ablation trên 15 ảnh biển số thực tế cùng 03 nhóm biến đổi quang học có kiểm soát (thiếu sáng, ngược sáng, mờ nghiêng) để định lượng mức cải thiện định dạng của FSM và phản biện lỗi cùng miền ký tự theo chuẩn CLO4.
+    CER (Character Error Rate) là tỷ số giữa tổng khoảng cách Levenshtein của các chuỗi dự đoán so với nhãn chuẩn chia cho tổng số ký tự nhãn chuẩn, còn thực nghiệm Ablation là phương pháp bật, tắt có kiểm soát từng mô-đun xử lý trên cùng tập dữ liệu để đo đóng góp riêng và giới hạn của từng thành phần. Phân hệ `/OcrBenchmark` và Mục 3.7 của báo cáo thực hiện 60 lượt đo Ablation trên bộ 04 điều kiện ảnh tạo từ 15 ảnh biển số thực tế (ban ngày rõ nét, thiếu sáng ban đêm, xoay nghiêng, mờ bẩn che khuất) để định lượng mức cải thiện định dạng của FSM và phản biện lỗi cùng miền ký tự theo chuẩn CLO4.
 
 ---
 
 ## Phụ lục ghi chú: 06 thuật ngữ đã lược bỏ khỏi báo cáo chính thức
 *(Phần ghi nhớ riêng để trả lời khi giảng viên hỏi về sự khác biệt so với bản nháp thiết kế ban đầu)*
 
-1. **`CLAHE`:** Không đưa vào thuyết minh thuật toán chính để tập trung giải thích rõ ba bước tiền xử lý trực quan gồm phương sai Laplacian, nắn nghiêng chiếu ngang biên Canny 10 góc và bảng tra Gamma LUT 256 mức.
+1. **`CLAHE` (cân bằng biểu đồ mức xám cục bộ có giới hạn độ tương phản):** Không sử dụng trong luồng tiền xử lý thực tế và đã lược bỏ khỏi báo cáo chính thức để tập trung vào ba bước tự cài đặt gồm phương sai Laplacian, nắn nghiêng chiếu ngang biên Canny 10 góc và bảng tra Gamma LUT 256 mức.
 2. **`Integral Image` (Ảnh tích phân phân ngưỡng nhị phân):** Lược bỏ khỏi thuyết minh vì mô hình OCR `cct-xs-v2-global-model` nhận trực tiếp ảnh đa cấp xám/màu thay vì ảnh nhị phân đen trắng.
 3. **`Separable Sobel`:** Không sử dụng trong hàm xoay nắn góc nghiêng thực tế của mã nguồn (mã nguồn dùng bộ dò biên Canny kết hợp chiếu ngang).
 4. **`2-line crop split` (Cắt đôi biển 2 dòng):** Không cần dùng vì mô hình `cct-xs-v2-global-model` đọc trực tiếp biển số xe máy 2 dòng nguyên khối.
