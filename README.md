@@ -35,7 +35,7 @@ Mở PowerShell tại thư mục gốc dự án và nạp kịch bản tạo CSD
 *(Hoặc mở tệp `DB_NhanDienBienSo.sql` trên SQL Server Management Studio và nhấn `F5` thực thi).*
 
 ### 2.3. Bước 2 - Khởi chạy hệ thống (Tự động 1 lệnh hoặc Từng dịch vụ)
-- **Cách 1 (Khuyên dùng - Khởi chạy tự động cả 2 dịch vụ):**
+- **Cách 1 (Khuyên dùng - Nhấp đúp `start_demo.bat` tại thư mục gốc hoặc chạy PowerShell):**
 
       .\scripts\start_demo.ps1
 
