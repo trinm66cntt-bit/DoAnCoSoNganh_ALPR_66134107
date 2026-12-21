@@ -25,16 +25,25 @@
 ### 2.1. Yêu cầu môi trường
 - Hệ điều hành Windows 10/11 (64-bit), PowerShell 5.1.
 - Microsoft SQL Server 2022/2025 (`localhost`, bật `TrustServerCertificate=True`) và công cụ `sqlcmd` hoặc SSMS.
-- `.NET 10 SDK` và môi trường ảo Python `3.11` tại `.\.venv\Scripts\python.exe`.
+- `.NET 10 SDK` và Python `3.11` (tạo môi trường ảo `.venv` ở bước 1).
 
-### 2.2. Bước 1 - Khởi tạo Cơ sở dữ liệu MS SQL Server
+### 2.2. Bước 1 - Tải mã nguồn và cài đặt môi trường Python 3.11
+Tải mã nguồn từ GitHub, tạo môi trường ảo Python `3.11` và cài đặt thư viện cho dịch vụ AI:
+
+    git clone https://github.com/trinm66cntt-bit/DoAnCoSoNganh_ALPR_66134107.git
+    cd DoAnCoSoNganh_ALPR_66134107
+    py -3.11 -m venv .venv
+    .\.venv\Scripts\python.exe -m pip install -r .\alpr_ai_service\requirements.txt
+
+### 2.3. Bước 2 - Khởi tạo Cơ sở dữ liệu MS SQL Server
 Mở PowerShell tại thư mục gốc dự án và nạp kịch bản tạo CSDL `DB_NhanDienBienSo` kèm dữ liệu mẫu:
 
     sqlcmd -S localhost -C -i .\DB_NhanDienBienSo.sql
 
-*(Hoặc mở tệp `DB_NhanDienBienSo.sql` trên SQL Server Management Studio và nhấn `F5` thực thi).*
+*(Hoặc mở tệp `DB_NhanDienBienSo.sql` trên SQL Server Management Studio và nhấn `F5` thực thi. Nếu sử dụng SQL Server Express có tên máy chủ `.\SQLEXPRESS`, thay `localhost` bằng `.\SQLEXPRESS` trong lệnh trên và cập nhật tương ứng `ConnectionStrings` tại tệp `AlprWebMvc\appsettings.json`).*
 
-### 2.3. Bước 2 - Khởi chạy hệ thống (Tự động 1 lệnh hoặc Từng dịch vụ)
+### 2.4. Bước 3 - Khởi chạy hệ thống (Tự động 1 lệnh hoặc Từng dịch vụ)
+- **Lưu ý lần chạy đầu:** Cần có kết nối Internet để dịch vụ AI tự tải trọng số mô hình ONNX vào bộ nhớ đệm cục bộ; từ các lần chạy sau hệ thống vận hành hoàn toàn ngoại tuyến (offline).
 - **Cách 1 (Khuyên dùng - Nhấp đúp `start_demo.bat` tại thư mục gốc hoặc chạy PowerShell):**
 
       .\scripts\start_demo.ps1
@@ -49,13 +58,13 @@ Mở PowerShell tại thư mục gốc dự án và nạp kịch bản tạo CSD
 
         dotnet run --project .\AlprWebMvc\AlprWebMvc.csproj --urls http://127.0.0.1:5000
 
-### 2.4. Bước 3 - Đăng nhập theo vai trò phân quyền RBAC
+### 2.5. Bước 4 - Đăng nhập theo vai trò phân quyền RBAC
 Truy cập `http://127.0.0.1:5000/Account/Login` và sử dụng một trong ba tài khoản mẫu:
 - Quản trị viên (`Admin`): `minhtri_admin` / `123456` (toàn quyền hệ thống và quản trị nhân sự).
 - Giám sát an ninh & PCCC (`SecuritySupervisor`): `an_ninh_pccc` / `123456789` (trực cổng, tra cứu, hậu kiểm, xuất CSV, thống kê PCCC, thực nghiệm OCR và 5 danh mục).
 - Bảo vệ trực cổng (`Guard`): `baove_ca1` / `12345678` (chỉ vận hành `/GateMonitor` và tra cứu `/NhatKyVaoRas`).
 
-### 2.5. Bước 4 - Quy trình vận hành thực tế trên giao diện Web
+### 2.6. Bước 5 - Quy trình vận hành thực tế trên giao diện Web
 1. **Nhận diện ảnh tĩnh hoặc tệp video tại cổng (`/GateMonitor`):**
    - Chọn làn cổng (`CONG01..CONG05`), hướng (`1 - Lượt VÀO` hoặc `2 - Lượt RA`), mục `Nguồn động lực (mặc định xe vãng lai)` (với xe đăng ký nội bộ đang còn hiệu lực trong `PhuongTienDangKy`, hệ thống tự động lấy `LoaiNhienLieu` xăng/điện EV đã đăng ký) và công tắc `Tiền xử lý`, `FSM biển VN`.
    - Chọn tệp ảnh (`.jpg, .png`) hoặc đoạn video cổng (`.mp4, .avi, .mov`, ví dụ `datasets\bo_anh_test_4_dieu_kien\demo_gate_clip.mp4`) rồi nhấn **Nhận diện & Lưu SQL**.
