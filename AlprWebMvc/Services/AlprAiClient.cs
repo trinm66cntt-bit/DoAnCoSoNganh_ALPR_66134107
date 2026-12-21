@@ -17,7 +17,9 @@ public class AlprAiClient
     {
         try
         {
-            using var resp = await _http.GetAsync("/health", ct);
+            using var healthCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            healthCts.CancelAfter(TimeSpan.FromSeconds(3));
+            using var resp = await _http.GetAsync("/health", healthCts.Token);
             return resp.IsSuccessStatusCode;
         }
         catch
