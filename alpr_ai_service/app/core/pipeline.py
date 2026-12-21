@@ -124,22 +124,36 @@ class AlprGatePipeline:
             }, None
 
         best = detections[0]
+        prep = None
+        chosen_text, chosen_conf = "", 0.0
+        chosen_crop = None
+        for det in detections[:3]:
+            dx1, dy1, dx2, dy2 = det["bbox"]
+            dcrop = frame[dy1:dy2, dx1:dx2]
+            dprep = self._preprocessor.preprocess_plate(dcrop, enable_preprocess=enable_preprocess)
+            raw_text, raw_conf = self._ocr.recognize_plate(dprep["raw_crop"])
+
+            ctext = raw_text.strip()
+            cconf = raw_conf if ctext else 0.0
+            ccrop = dprep["raw_crop"]
+            if enable_preprocess and dprep["image_condition"] in (2, 3, 4):
+                enh_text, enh_conf = self._ocr.recognize_plate(dprep["enhanced_crop"])
+                enh_clean = enh_text.strip()
+                if enh_clean and (
+                    enh_conf > cconf + 1.5
+                    or len(VnPlateFsmPostProcessor.strip_plate(enh_clean)) > len(VnPlateFsmPostProcessor.strip_plate(ctext))
+                ):
+                    ctext, cconf = enh_clean, enh_conf
+                    ccrop = dprep["enhanced_crop"]
+            if prep is None or (ctext and not chosen_text):
+                best = det
+                prep = dprep
+                chosen_text, chosen_conf = ctext, cconf
+                chosen_crop = ccrop
+            if chosen_text:
+                break
         x1, y1, x2, y2 = best["bbox"]
         crop = frame[y1:y2, x1:x2]
-
-        prep = self._preprocessor.preprocess_plate(crop, enable_preprocess=enable_preprocess)
-        raw_text, raw_conf = self._ocr.recognize_plate(prep["raw_crop"])
-
-        chosen_text, chosen_conf = raw_text, raw_conf
-        chosen_crop = prep["raw_crop"]
-        if enable_preprocess and prep["image_condition"] in (2, 3, 4):
-            enh_text, enh_conf = self._ocr.recognize_plate(prep["enhanced_crop"])
-            if enh_text and (
-                enh_conf > raw_conf + 1.5
-                or len(VnPlateFsmPostProcessor.strip_plate(enh_text)) > len(VnPlateFsmPostProcessor.strip_plate(raw_text))
-            ):
-                chosen_text, chosen_conf = enh_text, enh_conf
-                chosen_crop = prep["enhanced_crop"]
 
         if enable_fsm:
             fsm_res = self._postprocessor.normalize_and_repair(
@@ -163,9 +177,10 @@ class AlprGatePipeline:
 
         # Refine vehicle_type_code from plate format (car5/car4 -> LP03 even on 2-line rear car plate)
         vehicle_type_code = best["vehicle_type_code"]
-        if len(VnPlateFsmPostProcessor.strip_plate(final_plate)) == 8 and "-" in final_plate and final_plate.index("-") == 3:
+        stripped_len = len(VnPlateFsmPostProcessor.strip_plate(final_plate))
+        if stripped_len in (7, 8) and "-" in final_plate and final_plate.index("-") == 3:
             vehicle_type_code = "LP03"
-        elif len(VnPlateFsmPostProcessor.strip_plate(final_plate)) == 9:
+        elif stripped_len == 9:
             vehicle_type_code = "LP01"
 
         latency_ms = int(round((time.perf_counter() - t0) * 1000))

@@ -92,6 +92,47 @@ def _run_synthetic_video_dedup_test() -> None:
             os.unlink(tmp_mp4)
 
 
+
+def _run_pipeline_regression_tests() -> None:
+    from alpr_ai_service.app.core.pipeline import AlprGatePipeline
+
+    class _MultiBoxDetector(IPlateDetector):
+        def __init__(self, boxes: List[dict]) -> None:
+            self._boxes = boxes
+
+        def detect_plates(self, image: np.ndarray) -> List[dict]:
+            return list(self._boxes)
+
+    class _SeqOcr(IPlateOcrEngine):
+        def __init__(self, seq: List[Tuple[str, float]]) -> None:
+            self._seq = list(seq)
+            self._i = 0
+
+        def recognize_plate(self, crop: np.ndarray) -> Tuple[str, float]:
+            val = self._seq[min(self._i, len(self._seq) - 1)]
+            self._i += 1
+            return val
+
+    frame = np.full((240, 320, 3), 200, dtype=np.uint8)
+    box1 = {"bbox": [20, 20, 120, 100], "det_conf": 0.7853, "aspect_ratio": 1.35, "vehicle_type_code": "LP01", "dominant_color": "Tr\u1eafng"}
+    box2 = {"bbox": [160, 20, 280, 100], "det_conf": 0.91, "aspect_ratio": 3.0, "vehicle_type_code": "LP03", "dominant_color": "\u0110\u1ecf"}
+
+    # (a) Empty OCR must report confidence == 0.0 (never leak YOLO det_conf)
+    pipe_empty = AlprGatePipeline(detector=_MultiBoxDetector([box1]), ocr_engine=_SeqOcr([("", 78.53)]))
+    res_empty = pipe_empty.process_image(frame, enable_preprocess=False, enable_fsm=True, include_images=False)
+    assert res_empty["raw_ocr"] == "" and res_empty["confidence"] == 0.0, f"EMPTY CONF FAIL: {res_empty}"
+
+    # (b) Fallback to next detected box when first box yields empty OCR
+    pipe_fb = AlprGatePipeline(detector=_MultiBoxDetector([box1, box2]), ocr_engine=_SeqOcr([("", 78.53), ("30M24688", 96.5)]))
+    res_fb = pipe_fb.process_image(frame, enable_preprocess=False, enable_fsm=True, include_images=False)
+    assert res_fb["final_plate"] == "30M-246.88" and res_fb["confidence"] == 96.5, f"FALLBACK FAIL: {res_fb}"
+
+    # (c) 7-char 2-line square car plate (car4) must map to LP03 (car), not LP01 (motorbike)
+    pipe_car4 = AlprGatePipeline(detector=_MultiBoxDetector([box1]), ocr_engine=_SeqOcr([("95A0699", 91.0)]))
+    res_car4 = pipe_car4.process_image(frame, enable_preprocess=False, enable_fsm=True, include_images=False)
+    assert res_car4["final_plate"] == "95A-0699" and res_car4["vehicle_type_code"] == "LP03", f"CAR4 TYPE FAIL: {res_car4}"
+
+
 def run_all_tests() -> None:
     fsm = VnPlateFsmPostProcessor()
 
@@ -145,6 +186,7 @@ def run_all_tests() -> None:
 
     # 6. Multi-frame synthetic video pipeline & session deduplication test
     _run_synthetic_video_dedup_test()
+    _run_pipeline_regression_tests()
 
     print("ALL_UNIT_TESTS_PASSED: FSM(9/9) + Levenshtein + IoU/NMS + RingBuffer + CooldownFilter + VideoDedup")
 

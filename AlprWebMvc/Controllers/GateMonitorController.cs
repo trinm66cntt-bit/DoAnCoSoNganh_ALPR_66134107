@@ -149,7 +149,7 @@ public class GateMonitorController : Controller
 
                     var evPlate = ev.Detected && !string.IsNullOrWhiteSpace(ev.FinalPlate)
                         ? ev.FinalPlate
-                        : "NOPLATE-CHECK";
+                        : $"NOPLATE-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}";
                     var regEvFuel = await _repo.GetActiveRegisteredFuelTypeAsync(evPlate);
                     var evFuel = regEvFuel ?? (loaiNhienLieu == 2 ? (byte)2 : ev.FuelType);
                     vm.SelectedLoaiNhienLieu = evFuel;
@@ -220,7 +220,7 @@ public class GateMonitorController : Controller
 
             var officialPlate = aiRes.Detected && !string.IsNullOrWhiteSpace(aiRes.FinalPlate)
                 ? aiRes.FinalPlate
-                : "NOPLATE-CHECK";
+                : $"NOPLATE-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}";
             var regFuel = await _repo.GetActiveRegisteredFuelTypeAsync(officialPlate);
             var effectiveFuel = regFuel ?? (loaiNhienLieu == 2 ? (byte)2 : aiRes.FuelType);
             vm.SelectedLoaiNhienLieu = effectiveFuel;
