@@ -327,6 +327,8 @@ class SvgBuilder:
         font_size: float = 13.5,
         stroke_w: float = 1.4,
         pill_border: bool = False,
+        label_anchor: str = "middle",
+        pill_fill: str = "#FFFFFF",
     ) -> None:
         pts_str = " ".join(f"{px},{py}" for px, py in pts)
         dash_attr = ' stroke-dasharray="6,4"' if dashed else ""
@@ -345,29 +347,57 @@ class SvgBuilder:
                 lx, ly = (p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2
             else:
                 lx, ly = label_pos
-            self.label_pill(lx, ly, label, font_size=font_size, border=pill_border)
+            self.label_pill(
+                lx,
+                ly,
+                label,
+                font_size=font_size,
+                border=pill_border,
+                anchor=label_anchor,
+                fill=pill_fill,
+            )
 
-    def label_pill(self, cx: float, cy: float, text: str, font_size: float = 13.5, border: bool = False) -> None:
+    def label_pill(
+        self,
+        cx: float,
+        cy: float,
+        text: str,
+        font_size: float = 13.5,
+        border: bool = False,
+        anchor: str = "middle",
+        fill: str = "#FFFFFF",
+    ) -> None:
         lines = text.split("\n")
         max_chars = max(len(s) for s in lines)
         pad_x = 10 if border else 6
         pw = max(26, max_chars * (font_size * 0.54) + pad_x)
         lh = font_size + 3.5
         ph = len(lines) * lh + (4 if border else 2)
-        px = cx - pw / 2
+        if anchor == "start":
+            px = cx - 3
+            tx = cx
+        elif anchor == "end":
+            px = cx - pw + 3
+            tx = cx
+        else:
+            px = cx - pw / 2
+            tx = cx
         py = cy - ph / 2
         stroke_attr = ' stroke="#444444" stroke-width="0.8"' if border else ' stroke="none"'
         self.pill_elements.append(
             f'<rect class="edge-label-pill" x="{px:.1f}" y="{py:.1f}" width="{pw:.1f}" height="{ph:.1f}" rx="2" '
-            f'fill="#FFFFFF"{stroke_attr}/>'
+            f'fill="{fill}"{stroke_attr}/>'
         )
         sy = py + font_size + (0.5 if border else 0)
         for i, ln in enumerate(lines):
             self.pill_elements.append(
-                f'<text x="{cx:.1f}" y="{sy + i * lh:.1f}" text-anchor="middle" '
+                f'<text x="{tx:.1f}" y="{sy + i * lh:.1f}" text-anchor="{anchor}" '
                 f'font-family="\'Segoe UI\', Tahoma, Arial, sans-serif" font-size="{font_size}" '
                 f'font-weight="500" fill="#000000">{escape(ln)}</text>'
             )
+
+    def junction_dot(self, x: float, y: float, r: float = 2.6) -> None:
+        self.edge_elements.append(f'<circle cx="{x}" cy="{y}" r="{r}" fill="#111111"/>')
 
     def uml_actor(self, cx: float, top_y: float, name_lines: Sequence[str], font_size: float = 15.5) -> None:
         self._register_box(f"ACTOR:{name_lines[0]}", cx - 64, top_y, 128, 114)
@@ -568,24 +598,28 @@ class SvgBuilder:
         pts: Sequence[Tuple[float, float]],
         pk_dir: str,
         fk_dir: str,
+        draw_pk: bool = True,
     ) -> None:
         pts_str = " ".join(f"{px},{py}" for px, py in pts)
         self.edge_elements.append(
             f'<polyline points="{pts_str}" fill="none" stroke="#1A1A1A" stroke-width="1.35"/>'
         )
         px, py = pts[0]
-        if pk_dir in ("L", "R"):
-            dx = -11 if pk_dir == "L" else 11
-            self.elements.append(
-                f'<line x1="{px}" y1="{py - 4.5}" x2="{px}" y2="{py + 4.5}" stroke="#1A1A1A" stroke-width="1.6"/>'
-            )
-            self._draw_key_glyph(px + dx, py - 8.5, scale=0.95)
+        if draw_pk:
+            if pk_dir in ("L", "R"):
+                dx = -11 if pk_dir == "L" else 11
+                self.elements.append(
+                    f'<line x1="{px}" y1="{py - 4.5}" x2="{px}" y2="{py + 4.5}" stroke="#1A1A1A" stroke-width="1.6"/>'
+                )
+                self._draw_key_glyph(px + dx, py - 8.5, scale=0.95)
+            else:
+                dy = -11 if pk_dir == "U" else 11
+                self.elements.append(
+                    f'<line x1="{px - 4.5}" y1="{py}" x2="{px + 4.5}" y2="{py}" stroke="#1A1A1A" stroke-width="1.6"/>'
+                )
+                self._draw_key_glyph(px + 12, py + dy, scale=0.95)
         else:
-            dy = -11 if pk_dir == "U" else 11
-            self.elements.append(
-                f'<line x1="{px - 4.5}" y1="{py}" x2="{px + 4.5}" y2="{py}" stroke="#1A1A1A" stroke-width="1.6"/>'
-            )
-            self._draw_key_glyph(px + 12, py + dy, scale=0.95)
+            self.junction_dot(px, py, r=2.4)
 
         fx, fy = pts[-1]
         self.elements.append(f'<circle cx="{fx}" cy="{fy}" r="2.6" fill="#1A1A1A"/>')
@@ -670,7 +704,7 @@ def build_hinh_2_1() -> SvgBuilder:
         74,
         [
             "Giao diện Razor Views + Bootstrap 5 + Chart.js nội bộ (không cần Internet ngoài)",
-            "Phiên đăng nhập Cookie SHA-256 phân quyền 03 vai trò (Admin / An ninh PCCC / Bảo vệ)",
+            "Phiên đăng nhập Cookie SHA-256 phân quyền 3 vai trò (Admin / An ninh PCCC / Bảo vệ)",
         ],
         header="Trình duyệt Web tại máy trạm trực cổng và phòng quản lý",
         rx=4,
@@ -699,7 +733,7 @@ def build_hinh_2_1() -> SvgBuilder:
         [
             "- AccountController (SHA-256, Cookie)",
             "- GateMonitor, NhatKyVaoRas, Dashboard",
-            "- OcrBenchmark, ThongKe + 06 CRUD",
+            "- OcrBenchmark, ThongKe + 6 CRUD",
             "- Phân quyền [Authorize(Roles)]",
         ],
         header="Khối Điều phối MVC (12 Controllers)",
@@ -716,7 +750,7 @@ def build_hinh_2_1() -> SvgBuilder:
         [
             "- AppDbContext (EF Core 10: FromSqlRaw)",
             "- AlprSqlRepository (SqlDataReader)",
-            "- Gọi 47 Stored Procedures & 03 UDF",
+            "- Gọi 47 Stored Procedures & 3 UDF",
             "- Đọc đa bảng thống kê PCCC và OCR",
         ],
         header="Khối Truy cập CSDL (EF Core + ADO.NET)",
@@ -745,13 +779,15 @@ def build_hinh_2_1() -> SvgBuilder:
     svg.ortho_arrow([(420, 357), (458, 357)], bidir=True)
     svg.ortho_arrow([(822, 357), (860, 357)], bidir=True)
 
-    # Vertical Browser <-> Web MVC
+    # Vertical Browser <-> Web MVC (offset transparent label right of shaft so shaft stays 100% uncut)
     svg.ortho_arrow(
         [(640, 160), (640, 228)],
-        label="HTTP GET / POST (TCP/IP nội bộ, Cookie, HTML / CSV)",
-        label_pos=(640, 194),
+        label="HTTP GET / POST\n(TCP/IP nội bộ, Cookie, HTML / CSV)",
+        label_pos=(654, 194),
         bidir=True,
-        font_size=14,
+        font_size=13.5,
+        label_anchor="start",
+        pill_fill="none",
     )
 
     # Tier 3 (Left): MS SQL Server 2025 (:1433)
@@ -781,7 +817,7 @@ def build_hinh_2_1() -> SvgBuilder:
             "6. DanhSachDen",
             "7. NhatKyVaoRa  8. LichSuSua",
         ],
-        header="08 Bảng 3NF/BCNF + 04 B+Tree",
+        header="8 Bảng 3NF/BCNF + 4 B+Tree",
         rx=3,
         font_size=13.5,
         header_font_size=14,
@@ -797,10 +833,10 @@ def build_hinh_2_1() -> SvgBuilder:
             "- sp_SuaBienSoThuCong",
             "- sp_TraCuuNhatKyDaNang",
             "- sp_ThongKeKhungGio...PCCC",
-            "- 03 Triggers & 03 UDF",
+            "- 3 Triggers & 3 UDF",
             "- RBAC: ROLE / GRANT / DENY",
         ],
-        header="47 SP, 03 Trigger & RBAC",
+        header="47 SP, 3 Trigger & RBAC",
         rx=3,
         font_size=13.5,
         header_font_size=14,
@@ -830,10 +866,10 @@ def build_hinh_2_1() -> SvgBuilder:
             "- POST /api/v1/recognize",
             "- POST /api/v1/recognize-video",
             "- POST /api/v1/benchmark",
-            "- AlprGatePipeline (06 ABC)",
+            "- AlprGatePipeline (6 ABC)",
             "- RingBuffer + Cooldown 7s",
         ],
-        header="FastAPI & Lớp OOP (06 ABC)",
+        header="FastAPI & Lớp OOP (6 ABC)",
         rx=3,
         font_size=13.5,
         header_font_size=14,
@@ -859,20 +895,24 @@ def build_hinh_2_1() -> SvgBuilder:
         align_left=True,
     )
 
-    # Arrows Tier 2A <-> Tier 3 and Tier 2A <-> Tier 2B
+    # Arrows Tier 2A <-> Tier 3 and Tier 2A <-> Tier 2B (offset transparent labels right of uncut shafts)
     svg.ortho_arrow(
         [(330, 456), (330, 526)],
-        label="TDS / SqlClient: Gọi Stored Procedure & Đọc kết quả",
-        label_pos=(330, 491),
+        label="TDS / SqlClient:\nGọi Stored Procedure & Đọc kết quả",
+        label_pos=(344, 491),
         bidir=True,
-        font_size=14,
+        font_size=13.5,
+        label_anchor="start",
+        pill_fill="none",
     )
     svg.ortho_arrow(
         [(955, 456), (955, 526)],
-        label="HTTP REST / JSON (Ảnh/Video -> Biển FSM + Base64)",
-        label_pos=(955, 491),
+        label="HTTP REST / JSON\n(Ảnh/Video → Biển FSM + Base64)",
+        label_pos=(969, 491),
         bidir=True,
-        font_size=14,
+        font_size=13.5,
+        label_anchor="start",
+        pill_fill="none",
     )
     return svg
 
@@ -984,7 +1024,7 @@ def build_hinh_3_2_usecase() -> SvgBuilder:
 
     svg.uml_actor(112, 165, ["Bảo vệ trực cổng", "(Guard)"], font_size=15.5)
     svg.uml_actor(112, 575, ["An ninh PCCC", "(SecuritySupervisor)"], font_size=15)
-    svg.uml_actor(1196, 545, ["Quản trị viên", "(Admin)"], font_size=15.5)
+    svg.uml_actor(1196, 412, ["Quản trị viên", "(Admin)"], font_size=15.5)
 
     ucs = [
         (495, 114, ["Giám sát cổng & nhận diện biển số"]),
@@ -1024,7 +1064,7 @@ def build_hinh_3_2_usecase() -> SvgBuilder:
 
     for i in range(0, 8):
         svg.edge_elements.append(
-            f'<line x1="1142" y1="592" x2="{ucs[i][0] + 196}" y2="{ucs[i][1]}" stroke="#111111" stroke-width="1.35"/>'
+            f'<line x1="1142" y1="459" x2="{ucs[i][0] + 196}" y2="{ucs[i][1]}" stroke="#111111" stroke-width="1.35"/>'
         )
 
     return svg
@@ -1254,18 +1294,19 @@ def build_hinh_3_5b() -> SvgBuilder:
     svg.gane_sarson_store(1048, 326, 260, 46, "D5", "PhuongTienDangKy", font_size=15)
     svg.gane_sarson_store(1048, 486, 260, 46, "D4", "NhanVien", font_size=15)
 
-    svg.ortho_arrow([(128, 266), (128, 108), (478, 108)], label="F7a: Yêu cầu ĐK / sửa xe nội bộ", label_pos=(322, 88), font_size=13)
-    svg.ortho_arrow([(478, 158), (184, 158), (184, 266)], label="F9a: Cảnh báo chặn xe DS đen", label_pos=(334, 178), font_size=13)
-    svg.ortho_arrow([(636, 190), (636, 256)], label="Hồ sơ xe hợp lệ", label_pos=(636, 223), font_size=13)
-    svg.ortho_arrow([(478, 315), (232, 315)], label="F9b: KQ cập nhật\nhồ sơ xe nội bộ", label_pos=(355, 286), font_size=13)
-    svg.ortho_arrow([(128, 362), (128, 488), (478, 488)], label="F7b: Biển cảnh báo & mức độ", label_pos=(320, 468), font_size=13)
-    svg.ortho_arrow([(478, 536), (80, 536), (80, 362)], label="F9c: Danh sách đen đã cập nhật", label_pos=(302, 556), font_size=13)
+    svg.ortho_arrow([(128, 266), (128, 108), (478, 108)], label="F7a: Yêu cầu ĐK / sửa xe nội bộ", label_pos=(322, 88), font_size=13, pill_fill="none")
+    svg.ortho_arrow([(478, 158), (184, 158), (184, 266)], label="F9a: Cảnh báo chặn xe DS đen", label_pos=(334, 178), font_size=13, pill_fill="none")
+    svg.ortho_arrow([(636, 190), (636, 256)], label="Hồ sơ xe hợp lệ", label_pos=(648, 223), font_size=13, label_anchor="start", pill_fill="none")
+    svg.ortho_arrow([(478, 315), (232, 315)], label="F9b: KQ cập nhật\nhồ sơ xe nội bộ", label_pos=(355, 286), font_size=13, pill_fill="none")
+    svg.ortho_arrow([(128, 362), (128, 488), (478, 488)], label="F7b: Biển cảnh báo & mức độ", label_pos=(320, 468), font_size=13, pill_fill="none")
+    svg.ortho_arrow([(478, 536), (80, 536), (80, 362)], label="F9c: Danh sách đen đã cập nhật", label_pos=(302, 556), font_size=13, pill_fill="none")
 
-    svg.ortho_arrow([(1048, 109), (794, 109)], label="Đọc MaLoaiPT", label_pos=(920, 90), font_size=13)
-    svg.ortho_arrow([(1048, 222), (944, 222), (944, 154), (794, 154)], label="Quét MucDoCanhBao >= 2", label_pos=(920, 178), font_size=13)
-    svg.ortho_arrow([(794, 349), (1048, 349)], label="EXEC PhuongTienDangKy_*", label_pos=(920, 329), bidir=True, font_size=13)
-    svg.ortho_arrow([(794, 476), (990, 476), (990, 240), (1048, 240)], label="EXEC DanhSachDen_*", label_pos=(896, 456), bidir=True, font_size=13)
-    svg.ortho_arrow([(1048, 509), (794, 509)], label="Đọc MaNVTao", label_pos=(920, 530), font_size=13)
+    # Right side partitioned into Label Zone (x=794..975) and Dedicated Vertical Bus Zone (x=996, 1016)
+    svg.ortho_arrow([(1048, 109), (794, 109)], label="Đọc MaLoaiPT", label_pos=(920, 90), font_size=13, pill_fill="none")
+    svg.ortho_arrow([(1048, 222), (996, 222), (996, 154), (794, 154)], label="Quét MucDoCanhBao ≥ 2", label_pos=(892, 174), font_size=13, pill_fill="none")
+    svg.ortho_arrow([(794, 349), (1048, 349)], label="EXEC PhuongTienDangKy_*", label_pos=(902, 329), bidir=True, font_size=13, pill_fill="none")
+    svg.ortho_arrow([(794, 476), (1016, 476), (1016, 240), (1048, 240)], label="EXEC DanhSachDen_*", label_pos=(896, 456), bidir=True, font_size=13, pill_fill="none")
+    svg.ortho_arrow([(1048, 509), (794, 509)], label="Đọc MaNVTao", label_pos=(920, 530), font_size=13, pill_fill="none")
     return svg
 
 
@@ -1294,25 +1335,28 @@ def build_hinh_3_5c() -> SvgBuilder:
     for sid, sname, sy in stores:
         svg.gane_sarson_store(1070, sy, 262, 46, sid, sname, font_size=15)
 
-    svg.ortho_arrow([(124, 376), (124, 121), (455, 121)], label="F2a: Ảnh/video xe & mã làn cổng", label_pos=(298, 100), font_size=13)
-    svg.ortho_arrow([(623, 178), (623, 244)], label="Ảnh cắt biển số, loại xe & màu HSV", label_pos=(623, 211), font_size=13)
-    svg.ortho_arrow([(623, 358), (623, 434)], label="OCR gốc, biển FSM & gợi ý mờ", label_pos=(623, 396), font_size=13)
+    svg.ortho_arrow([(124, 376), (124, 121), (455, 121)], label="F2a: Ảnh/video xe & mã làn cổng", label_pos=(298, 100), font_size=13, pill_fill="none")
+    svg.ortho_arrow([(623, 178), (623, 244)], label="Ảnh cắt biển số, loại xe & màu HSV", label_pos=(635, 211), font_size=13, label_anchor="start", pill_fill="none")
+    svg.ortho_arrow([(623, 358), (623, 434)], label="OCR gốc, biển FSM & gợi ý mờ", label_pos=(635, 396), font_size=13, label_anchor="start", pill_fill="none")
 
-    svg.ortho_arrow([(455, 494), (330, 494), (330, 424), (222, 424)], label="F5a: KQ đối sánh,\nảnh đối ứng & CB", label_pos=(334, 456), font_size=13)
-    svg.ortho_arrow([(124, 472), (124, 676), (455, 676)], label="F2b: Biển sửa tay & lý do sửa", label_pos=(298, 656), font_size=13)
-    svg.ortho_arrow([(455, 724), (74, 724), (74, 472)], label="F5b: Xác nhận cập nhật & đối sánh", label_pos=(284, 746), font_size=13)
+    svg.ortho_arrow([(455, 494), (300, 494), (300, 424), (222, 424)], label="F5a: KQ đối sánh,\nảnh đối ứng & CB", label_pos=(312, 456), font_size=13, label_anchor="start", pill_fill="none")
+    svg.ortho_arrow([(124, 472), (124, 676), (455, 676)], label="F2b: Biển sửa tay & lý do sửa", label_pos=(298, 656), font_size=13, pill_fill="none")
+    svg.ortho_arrow([(455, 724), (74, 724), (74, 472)], label="F5b: Xác nhận cập nhật & đối sánh", label_pos=(284, 746), font_size=13, pill_fill="none")
 
-    # Store flows
-    svg.ortho_arrow([(1070, 586), (890, 586), (890, 301), (791, 301)], label="DS xe đang trong bãi", label_pos=(916, 278), font_size=13)
-    svg.ortho_arrow([(1070, 89), (984, 89), (984, 452), (791, 452)], arrow_end=True)
-    svg.ortho_arrow([(1070, 185), (1000, 185), (1000, 466), (791, 466)], arrow_end=True)
-    svg.ortho_arrow([(1070, 285), (960, 285), (960, 480), (791, 480)], arrow_end=True)
-    svg.ortho_arrow([(1070, 385), (938, 385), (938, 494), (791, 494)], label="Đọc cổng, loại xe,\nxe ĐK & DS đen", label_pos=(930, 350), font_size=13)
-    svg.ortho_arrow([(791, 514), (1026, 514), (1026, 487), (1070, 487)], label="Trigger cập nhật chỗ & EV", label_pos=(916, 514), font_size=13)
-    svg.ortho_arrow([(791, 540), (938, 540), (938, 600), (1070, 600)], label="sp_GhiNhanVaDoiSanhVaoRa", label_pos=(930, 562), bidir=True, font_size=12.5)
+    # Right side partitioned into Label Zone (x=796..964) and Dedicated Vertical Bus Zone (x=976, 1002, 1022, 1042)
+    svg.ortho_arrow([(1070, 586), (976, 586), (976, 301), (791, 301)], label="DS xe đang trong bãi", label_pos=(880, 283), font_size=13, pill_fill="none")
+    svg.ortho_arrow([(1070, 89), (1042, 89), (1042, 456), (791, 456)], label="Đọc cổng, loại xe,\nxe ĐK & DS đen", label_pos=(878, 434), font_size=13, pill_fill="none")
+    svg.ortho_arrow([(1070, 185), (1042, 185)], arrow_end=False)
+    svg.ortho_arrow([(1070, 285), (1042, 285)], arrow_end=False)
+    svg.ortho_arrow([(1070, 385), (1042, 385)], arrow_end=False)
+    svg.junction_dot(1042, 185)
+    svg.junction_dot(1042, 285)
+    svg.junction_dot(1042, 385)
+    svg.ortho_arrow([(791, 504), (1022, 504), (1022, 487), (1070, 487)], label="Trigger cập nhật chỗ & EV", label_pos=(880, 486), font_size=13, pill_fill="none")
+    svg.ortho_arrow([(791, 542), (1002, 542), (1002, 599), (1070, 599)], label="sp_GhiNhanVaDoiSanhVaoRa", label_pos=(882, 560), bidir=True, font_size=12.5, pill_fill="none")
 
-    svg.ortho_arrow([(791, 707), (1070, 707)], label="Ghi vết sp_SuaBienSoThuCong", label_pos=(930, 728), font_size=12.5)
-    svg.ortho_arrow([(791, 662), (984, 662), (984, 612), (1070, 612)], label="Đồng bộ BienSoChinhThuc", label_pos=(926, 646), font_size=12.5)
+    svg.ortho_arrow([(791, 707), (1070, 707)], label="Ghi vết sp_SuaBienSoThuCong", label_pos=(926, 726), font_size=12.5, pill_fill="none")
+    svg.ortho_arrow([(791, 662), (1024, 662), (1024, 612), (1070, 612)], label="Đồng bộ BienSoChinhThuc", label_pos=(882, 644), font_size=12.5, pill_fill="none")
     return svg
 
 
@@ -1343,31 +1387,35 @@ def build_hinh_3_5d() -> SvgBuilder:
         svg.gane_sarson_store(1070, sy, 262, 46, sid, sname, font_size=15)
 
     # Guard F3 & F6
-    svg.ortho_arrow([(222, 134), (470, 134)], label="F3: Từ khóa & bộ lọc", label_pos=(346, 114), font_size=13)
-    svg.ortho_arrow([(470, 174), (222, 174)], label="F6: Bảng nhật ký & chi tiết", label_pos=(346, 194), font_size=13)
+    svg.ortho_arrow([(222, 134), (470, 134)], label="F3: Từ khóa & bộ lọc", label_pos=(346, 114), font_size=13, pill_fill="none")
+    svg.ortho_arrow([(470, 174), (222, 174)], label="F6: Bảng nhật ký & chi tiết", label_pos=(346, 194), font_size=13, pill_fill="none")
 
-    # An ninh PCCC F8 & F10
-    svg.ortho_arrow([(112, 512), (112, 286), (470, 286)], label="F8a: Ngày & ngưỡng/giờ", label_pos=(318, 268), font_size=13)
-    svg.ortho_arrow([(470, 330), (156, 330), (156, 512)], label="F10a: Biểu đồ 24h & PCCC", label_pos=(322, 348), font_size=13)
-    svg.ortho_arrow([(196, 512), (196, 228), (470, 228), (470, 186)], label="Xuất tệp CSV", label_pos=(330, 244), bidir=True, font_size=13)
+    # An ninh PCCC F8 & F10 (flat bottom entry into 4.1 at x=520 away from corner radius)
+    svg.ortho_arrow([(112, 512), (112, 286), (470, 286)], label="F8a: Ngày & ngưỡng/giờ", label_pos=(318, 268), font_size=13, pill_fill="none")
+    svg.ortho_arrow([(470, 330), (156, 330), (156, 512)], label="F10a: Biểu đồ 24h & PCCC", label_pos=(322, 348), font_size=13, pill_fill="none")
+    svg.ortho_arrow([(196, 512), (196, 218), (520, 218), (520, 186)], label="Xuất tệp CSV", label_pos=(346, 236), bidir=True, font_size=13, pill_fill="none")
 
-    svg.ortho_arrow([(222, 534), (470, 534)], label="F8b: Giờ quá hạn / lọc sửa", label_pos=(346, 514), font_size=13)
-    svg.ortho_arrow([(470, 570), (222, 570)], label="F10b: DS quá hạn & Audit", label_pos=(346, 590), font_size=13)
+    svg.ortho_arrow([(222, 534), (470, 534)], label="F8b: Giờ quá hạn / lọc sửa", label_pos=(346, 514), font_size=13, pill_fill="none")
+    svg.ortho_arrow([(470, 570), (222, 570)], label="F10b: DS quá hạn & Audit", label_pos=(346, 590), font_size=13, pill_fill="none")
 
-    svg.ortho_arrow([(132, 604), (132, 650), (470, 650)], label="F8c: Bật/tắt Tiền xử lý, FSM", label_pos=(318, 632), font_size=13)
-    svg.ortho_arrow([(470, 694), (78, 694), (78, 604)], label="F10c: KQ 15 ảnh mẫu & CER", label_pos=(310, 714), font_size=13)
+    svg.ortho_arrow([(132, 604), (132, 650), (470, 650)], label="F8c: Bật/tắt Tiền xử lý, FSM", label_pos=(318, 632), font_size=13, pill_fill="none")
+    svg.ortho_arrow([(470, 694), (78, 694), (78, 604)], label="F10c: KQ 15 ảnh mẫu & CER", label_pos=(310, 714), font_size=13, pill_fill="none")
 
-    # Store reads
-    svg.ortho_arrow([(1070, 123), (796, 123)], label="sp_TraCuuNhatKyDaNang", label_pos=(932, 103), font_size=13)
-    svg.ortho_arrow([(1070, 138), (886, 138), (886, 662), (796, 662)], arrow_end=True)
-    svg.ortho_arrow([(886, 304), (796, 304)], arrow_end=True)
-    svg.ortho_arrow([(886, 466), (796, 466)], arrow_end=True)
-    svg.ortho_arrow([(1070, 281), (940, 281), (940, 332), (796, 332)], label="Đọc sức chứa & xe điện", label_pos=(930, 352), font_size=13)
-    svg.ortho_arrow([(1070, 383), (976, 383), (976, 156), (796, 156)], arrow_end=True)
-    svg.ortho_arrow([(1070, 477), (976, 477), (976, 383)], arrow_end=False)
-    svg.ortho_arrow([(1070, 571), (998, 571), (998, 492), (796, 492)], label="Chủ xe & SĐT", label_pos=(900, 510), font_size=12.5)
-    svg.ortho_arrow([(1070, 663), (976, 663), (976, 477)], arrow_end=False)
-    svg.ortho_arrow([(1070, 755), (924, 755), (924, 520), (796, 520)], label="LichSuSuaBienSo_DS", label_pos=(996, 776), font_size=13)
+    # Right side partitioned into Label Zone (x=800..962) and Dedicated Vertical Bus Zone (x=976, 1000, 1022, 1044)
+    svg.ortho_arrow([(1070, 118), (796, 118)], label="sp_TraCuuNhatKyDaNang", label_pos=(932, 99), font_size=13, pill_fill="none")
+    svg.ortho_arrow([(1070, 136), (976, 136), (976, 662), (796, 662)], arrow_end=True)
+    svg.ortho_arrow([(976, 296), (796, 296)], arrow_end=True)
+    svg.ortho_arrow([(976, 456), (796, 456)], arrow_end=True)
+    svg.junction_dot(976, 296)
+    svg.junction_dot(976, 456)
+    svg.ortho_arrow([(1070, 281), (1000, 281), (1000, 334), (796, 334)], label="Đọc sức chứa & xe điện", label_pos=(886, 353), font_size=13, pill_fill="none")
+    svg.ortho_arrow([(1070, 383), (1044, 383), (1044, 156), (796, 156)], arrow_end=True)
+    svg.ortho_arrow([(1070, 477), (1044, 477), (1044, 383)], arrow_end=False)
+    svg.ortho_arrow([(1070, 663), (1044, 663), (1044, 477)], arrow_end=False)
+    svg.junction_dot(1044, 383)
+    svg.junction_dot(1044, 477)
+    svg.ortho_arrow([(1070, 571), (1022, 571), (1022, 488), (796, 488)], label="Chủ xe & SĐT", label_pos=(886, 475), font_size=12.5, pill_fill="none")
+    svg.ortho_arrow([(1070, 755), (1000, 755), (1000, 520), (796, 520)], label="LichSuSuaBienSo_DS", label_pos=(886, 538), font_size=13, pill_fill="none")
     return svg
 
 
@@ -1667,13 +1715,13 @@ def build_hinh_3_7_erd_vatly() -> SvgBuilder:
         ],
     )
 
-    # 10 Orthogonal Key - Infinity Foreign-Key Connectors
-    svg.fk_crows_foot([(380, y_kv["MaKhuVuc"]), (432, y_kv["MaKhuVuc"]), (432, y_cong["MaKhuVuc"]), (482, y_cong["MaKhuVuc"])], "R", "L")
-    svg.fk_crows_foot([(482, y_cong["MaCong"]), (456, y_cong["MaCong"]), (456, y_nk["MaCong"]), (482, y_nk["MaCong"])], "L", "L")
-    svg.fk_crows_foot([(380, y_nv["MaNV"]), (426, y_nv["MaNV"]), (426, y_nk["MaNVTruc"]), (482, y_nk["MaNVTruc"])], "R", "L")
+    # 10 Orthogonal Key - Infinity Foreign-Key Connectors (dedicated spaced lanes x=412, 428, 444, 458; shared NhanVien PK port)
+    svg.fk_crows_foot([(380, y_kv["MaKhuVuc"]), (428, y_kv["MaKhuVuc"]), (428, y_cong["MaKhuVuc"]), (482, y_cong["MaKhuVuc"])], "R", "L")
+    svg.fk_crows_foot([(482, y_cong["MaCong"]), (458, y_cong["MaCong"]), (458, y_nk["MaCong"]), (482, y_nk["MaCong"])], "L", "L")
+    svg.fk_crows_foot([(380, y_nv["MaNV"]), (428, y_nv["MaNV"]), (428, y_nk["MaNVTruc"]), (482, y_nk["MaNVTruc"])], "R", "L")
     svg.fk_crows_foot([(36, y_nv["MaNV"]), (16, y_nv["MaNV"]), (16, y_dsd["MaNVTao"]), (36, y_dsd["MaNVTao"])], "L", "L")
-    svg.fk_crows_foot([(380, y_nv["MaNV"] + 9), (410, y_nv["MaNV"] + 9), (410, y_ls["MaNVSua"]), (482, y_ls["MaNVSua"])], "R", "L")
-    svg.fk_crows_foot([(482, y_nk["MaNhatKy"]), (460, y_nk["MaNhatKy"]), (460, y_ls["MaNhatKy"]), (482, y_ls["MaNhatKy"])], "L", "L")
+    svg.fk_crows_foot([(412, y_nv["MaNV"]), (412, y_ls["MaNVSua"]), (482, y_ls["MaNVSua"])], "R", "L", draw_pk=False)
+    svg.fk_crows_foot([(482, y_nk["MaNhatKy"]), (444, y_nk["MaNhatKy"]), (444, y_ls["MaNhatKy"]), (482, y_ls["MaNhatKy"])], "L", "L")
     svg.fk_crows_foot([(854, y_nk["MaNhatKy"]), (880, y_nk["MaNhatKy"]), (880, y_nk["MaLuotVaoLienKet"]), (854, y_nk["MaLuotVaoLienKet"])], "R", "R")
     svg.fk_crows_foot([(958, y_lpt["MaLoaiPT"]), (906, y_lpt["MaLoaiPT"]), (906, y_nk["MaLoaiPT"]), (854, y_nk["MaLoaiPT"])], "L", "R")
     svg.fk_crows_foot([(1304, y_lpt["MaLoaiPT"]), (1324, y_lpt["MaLoaiPT"]), (1324, y_pt["MaLoaiPT"]), (1304, y_pt["MaLoaiPT"])], "R", "R")
@@ -1733,7 +1781,22 @@ DOM_OVERLAP_CHECK_JS = """
 """
 
 
-def tight_autocrop_bw(raw_png_bytes: bytes, out_path: Path, pad: int = 64) -> Tuple[int, int, int]:
+TARGET_PNG_SIZES: Dict[str, Tuple[int, int]] = {
+    "Hinh_2_1_KienTrucHeThong.png": (2572, 1684),
+    "Hinh_3_2_UseCase.png": (2532, 1820),
+    "Hinh_3_5b_DFD_Muc2_Nhanh2.png": (2700, 1120),
+    "Hinh_3_5c_DFD_Muc2_Nhanh3.png": (2748, 1508),
+    "Hinh_3_5d_DFD_Muc2_Nhanh4.png": (2748, 1550),
+    "Hinh_3_7_ERD_VatLy.png": (2748, 2260),
+}
+
+
+def tight_autocrop_bw(
+    raw_png_bytes: bytes,
+    out_path: Path,
+    pad: int = 64,
+    target_size: Optional[Tuple[int, int]] = None,
+) -> Tuple[int, int, int]:
     from io import BytesIO
 
     img = Image.open(BytesIO(raw_png_bytes)).convert("L")
@@ -1743,8 +1806,17 @@ def tight_autocrop_bw(raw_png_bytes: bytes, out_path: Path, pad: int = 64) -> Tu
     cropped = img.crop(bbox) if bbox else img
 
     cw, ch = cropped.size
-    canvas = Image.new("RGB", (cw + 2 * pad, ch + 2 * pad), (255, 255, 255))
-    canvas.paste(cropped.convert("RGB"), (pad, pad))
+    if target_size is not None:
+        tw, th = target_size
+        if cw <= tw - 64 and ch <= th - 64:
+            canvas = Image.new("RGB", (tw, th), (255, 255, 255))
+            canvas.paste(cropped.convert("RGB"), ((tw - cw) // 2, (th - ch) // 2))
+        else:
+            canvas = Image.new("RGB", (cw + 2 * pad, ch + 2 * pad), (255, 255, 255))
+            canvas.paste(cropped.convert("RGB"), (pad, pad))
+    else:
+        canvas = Image.new("RGB", (cw + 2 * pad, ch + 2 * pad), (255, 255, 255))
+        canvas.paste(cropped.convert("RGB"), (pad, pad))
     canvas.save(str(out_path), format="PNG", dpi=(300, 300), compress_level=3)
     return canvas.size[0], canvas.size[1], out_path.stat().st_size
 
@@ -1839,7 +1911,7 @@ def main() -> None:
             shot = cdp.call("Page.captureScreenshot", {"format": "png", "fromSurface": True})
             png_bytes = base64.b64decode(shot["data"])
             out_path = OUT_DIR / fname
-            w, h, sz = tight_autocrop_bw(png_bytes, out_path, pad=64)
+            w, h, sz = tight_autocrop_bw(png_bytes, out_path, pad=64, target_size=TARGET_PNG_SIZES.get(fname))
             if not (1600 <= w <= 3400) or sz <= 25 * 1024:
                 raise RuntimeError(f"Dimension/size check failed for {fname}: {w}x{h}, {sz} bytes")
             print(f"[DIAGRAM_OK] {fname:<34} | {w}x{h} px | {sz / 1024:6.1f} KB | collisions=0")
