@@ -2,7 +2,7 @@
 Structured plain-Vietnamese student prose, compact 13pt-balanced tables, clean academic references,
 and single concise Appendix for the unified 4-chapter ALPR report
 (BaoCao_DoAnCoSoNganh_66134107_NguyenMinhTri.docx).
-All numbers are 100% verified (24/24 unit tests, 60-sample 4-condition Ablation, 5 edge cases,
+All numbers are 100% verified (35/35 unit tests, 60-sample 4-condition Ablation, 5 edge cases,
 8 tables, 4 indexes, 3 triggers, 47 SPs, 3 UDFs, .NET 10, EF Core 10, MS SQL Server 2025,
 Python 3.11 ONNX CPU) with 0 unmasked plates and 0 STYLE_DRIFT_RE hits.
 """
@@ -303,10 +303,10 @@ TABLE_3_11_ABLATION = {
     ],
     "widths": [3.1, 2.8, 2.8, 2.8, 4.5],
     "rows": [
-        ["1. Ban ngày\n(01_BanNgay)", "15/15 (100%)\n0% / 0,00%", "15/15 (100%)\n0% / 0,00%", "15/15 (100%)\n100% / 0,00%", "15/15 (100%) / 100%\n0,00% / 42,73 ms"],
-        ["2. Ban đêm\n(02_BanDem)", "11/15 (73,3%)\n0% / 14,40%", "11/15 (73,3%)\n0% / 14,40%", "11/15 (73,3%)\n73,3% / 14,40%", "11/15 (73,3%) / 73,3%\n14,40% / 40,60 ms"],
-        ["3. Nghiêng 8,5°\n(03_BienNghieng)", "11/15 (73,3%)\n0% / 16,00%", "10/15 (66,7%)\n0% / 16,80%", "11/15 (73,3%)\n73,3% / 16,00%", "10/15 (66,7%) / 66,7%\n16,80% / 37,60 ms"],
-        ["4. Mờ bẩn\n(04_BienBan_CheKhuat)", "10/15 (66,7%)\n0% / 15,20%", "10/15 (66,7%)\n0% / 15,20%", "10/15 (66,7%)\n66,7% / 15,20%", "10/15 (66,7%) / 66,7%\n15,20% / 41,00 ms"],
+        ["1. Ban ngày\n(01_BanNgay)", "15/15 (100%)\n0% / 0,00%", "15/15 (100%)\n0% / 0,00%", "15/15 (100%)\n100% / 0,00%", "15/15 (100%) / 100%\n0,00% / 52,27 ms"],
+        ["2. Ban đêm\n(02_BanDem)", "11/15 (73,3%)\n0% / 14,40%", "11/15 (73,3%)\n0% / 14,40%", "11/15 (73,3%)\n73,3% / 14,40%", "11/15 (73,3%) / 73,3%\n14,40% / 54,13 ms"],
+        ["3. Nghiêng 8,5°\n(03_BienNghieng)", "11/15 (73,3%)\n0% / 16,00%", "11/15 (73,3%)\n0% / 16,00%", "11/15 (73,3%)\n73,3% / 16,00%", "11/15 (73,3%) / 73,3%\n16,00% / 37,67 ms"],
+        ["4. Mờ bẩn\n(04_BienBan_CheKhuat)", "10/15 (66,7%)\n0% / 15,20%", "10/15 (66,7%)\n0% / 15,20%", "10/15 (66,7%)\n66,7% / 15,20%", "10/15 (66,7%) / 66,7%\n15,20% / 56,13 ms"],
     ],
 }
 
@@ -315,7 +315,7 @@ TABLE_3_12_EDGE_CASES = {
     "headers": ["Ca", "Mẫu → Kết quả (ẩn số giữa)", "Nguyên nhân kỹ thuật", "Tác động & Khắc phục"],
     "widths": [1.3, 4.1, 5.4, 5.2],
     "rows": [
-        ["Ca 1", "62-F3 0**2 → 02F-3**2 (rơi ô tô)", "Ốc vít đổi số 6 thành 0; mã 02 ngoài tập mô tô 4 số nên gán ô tô (LP03).", "Trigger trừ nhầm 4 chỗ. Dùng 63 mã tỉnh + W/H."],
+        ["Ca 1", "62-F3 0**2 → 02F3**2 (chặn LP03)", "Ốc vít đổi số 6 thành 0; tập 63 mã tỉnh loại mã 02 nên giữ nguyên LP01.", "Tránh trừ nhầm 4 chỗ; bảo vệ đối chiếu sửa tay."],
         ["Ca 2", "59-D2 ***.9x → 59D-2**.69 (99,95%)", "Băng keo che số cuối còn 8 ký tự nhưng OCR vẫn báo tin cậy 99,95%.", "Kiểm tra chéo lớp 3 báo lệch loại xe để sửa tay."],
         ["Ca 3", "51H-***.87 → 11H-***.87 (góc xiên)", "Góc hẹp co nét số 5 thành 1; mã 11 hợp lệ nên FSM không phát hiện.", "Gợi ý Levenshtein (d = 1) khớp xe đỗ bấm Alt+1."],
         ["Ca 4", "Biển Nhật 2955 → 2955 (không hợp lệ)", "Chỉ có 4 chữ số (< 7 ký tự tối thiểu biển Việt Nam).", "FSM chặn an toàn, không chèn dấu giả."],
@@ -334,7 +334,7 @@ TABLE_4_1_CLO_RUBRIC = {
     "rows": [
         ["CLO1", "Đầu vào ảnh/video; xuất biển chuẩn Việt Nam, giờ, ảnh và tra cứu dưới 4 điều kiện.", "Tải ảnh/video tại /GateMonitor; xuất biển TT58/TT24, ảnh và đối chiếu 3 lớp (Chương\u00a01, Mục 3.1, 3.6)."],
         ["CLO2", "Thiết kế phát hiện biển, OCR, FSM, CSDL nhật ký 3NF và tra cứu biển số, thời gian.", "6 giao diện OOP ABC, CSDL 8 bảng 3NF/BCNF (4 chỉ mục B+Tree) và /NhatKyVaoRas (Mục 2.4, 3.5, 3.6)."],
-        ["CLO3", "Cài đặt pipeline, kiểm thử độ chính xác/trễ theo ảnh, sửa tay và hướng dẫn sử dụng.", "FastAPI ONNX CPU + Web .NET 10, 24/24 unit tests; Ablation 4 điều kiện; sửa Alt\u2060+\u20601\u2060.\u2060.\u20603; Phụ lục."],
+        ["CLO3", "Cài đặt pipeline, kiểm thử độ chính xác/trễ theo ảnh, sửa tay và hướng dẫn sử dụng.", "FastAPI ONNX CPU + Web .NET 10, 35/35 unit tests; Ablation 4 điều kiện; sửa Alt\u2060+\u20601\u2060.\u2060.\u20603; Phụ lục."],
         ["CLO4", "Báo cáo đúng biểu mẫu, phản biện lỗi OCR và chỉ rõ giới hạn hậu xử lý.", "GitHub sạch (che biển số); báo cáo 4 chương chuẩn Khoa CNTT; phân tích lỗi cùng miền & 5 ca biên."],
     ],
 }
@@ -389,9 +389,9 @@ APPENDIX_INSTALL_STEPS = [
         ],
     ),
     (
-        "Bước 3 - Chạy 24 bài kiểm thử đơn vị Python và biên dịch dự án Web .NET 10:",
+        "Bước 3 - Chạy 35 bài kiểm thử đơn vị Python và biên dịch dự án Web .NET 10:",
         [
-            ".\\.venv\\Scripts\\python.exe -m pytest .\\alpr_ai_service\\tests\\ -q",
+            ".\\.venv\\Scripts\\python.exe .\\alpr_ai_service\\tests\\test_fsm_and_algorithms.py",
             "dotnet build .\\AlprWebMvc\\AlprWebMvc.csproj",
         ],
     ),

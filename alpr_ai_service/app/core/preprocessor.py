@@ -65,8 +65,9 @@ class PlatePreprocessor(IPlatePreprocessor):
                 best_var = var
                 best_angle = float(angle)
 
-        # Only rotate when projection variance genuinely improves (> 12%)
-        if best_angle != 0.0 and base_var > 0 and (best_var / base_var) > 1.12:
+        # Only rotate on steep skew (|angle| > 12 deg) where projection variance improves > 12%;
+        # mild skew (<= 12 deg) is handled cleanly by cct-xs-v2 without warp interpolation noise.
+        if abs(best_angle) > 12.0 and base_var > 0 and (best_var / base_var) > 1.12:
             return self._rotate_image(crop, best_angle), best_angle
         return crop.copy(), 0.0
 

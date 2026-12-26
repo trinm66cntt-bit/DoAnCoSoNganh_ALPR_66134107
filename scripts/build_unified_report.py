@@ -1134,7 +1134,7 @@ def build_chapter_1(doc: Document) -> None:
     )
     add_list_item(
         doc, "- ", "Hiện thực, kiểm thử và hướng dẫn vận hành (CLO3): ",
-        "Tích hợp AlprWebMvc (.NET 10, EF Core 10) với ONNX Runtime CPU (< 60 ms/ảnh), đạt 24/24 bài kiểm thử đơn vị; "
+        "Tích hợp AlprWebMvc (.NET 10, EF Core 10) với ONNX Runtime CPU (< 60 ms/ảnh), đạt 35/35 bài kiểm thử đơn vị; "
         "đo Ablation 4 điều kiện, cài sửa biển số nhanh bằng phím tắt Alt+1..3 và viết hướng dẫn sử dụng tại Phụ lục.",
     )
     add_list_item(
@@ -1612,7 +1612,7 @@ def build_chapter_3(doc: Document) -> None:
     add_p(
         doc,
         "Cần phân biệt phạm vi đo thời gian giữa các thực nghiệm: mức 29,6–42,9 ms tại Bảng 3.9 là độ trễ suy luận OCR thuần trên 15 ảnh chuẩn, "
-        "mức 37,60–42,73 ms tại Bảng 3.10 là độ trễ trung bình toàn pipeline AI cho 60 mẫu 4 điều kiện, còn con số 49,8 ms trên Hình 3.12 "
+        "mức 37,67–56,13 ms tại Bảng 3.10 là độ trễ trung bình toàn pipeline AI cho 60 mẫu 4 điều kiện, còn con số 49,8 ms trên Hình 3.12 "
         "là độ trễ khứ hồi cả vòng Web tại /OcrBenchmark (nơi bảng thống kê bên dưới lấy từ 14 bản ghi SQL mẫu khởi tạo, tách biệt với tập 60 ảnh Ablation).",
     )
 
@@ -1620,7 +1620,7 @@ def build_chapter_3(doc: Document) -> None:
     add_p(
         doc,
         "Hệ thống chạy thử nghiệm Ablation và thống kê tỷ lệ lỗi ký tự CER [9] trên 60 mẫu thuộc 4 điều kiện ảnh (01_BanNgay, 02_BanDem, "
-        "03_BienNghieng, 04_BienBan_CheKhuat) kèm video luồng 2 xe demo_gate_clip.mp4 và vượt qua đủ 24/24 bài kiểm thử đơn vị "
+        "03_BienNghieng, 04_BienBan_CheKhuat) kèm video luồng 2 xe demo_gate_clip.mp4 và vượt qua đủ 35/35 bài kiểm thử đơn vị "
         "(test_fsm_and_algorithms.py). Kết quả đo chi tiết được trình bày tại Bảng 3.10.",
     )
     add_bw_table(
@@ -1640,12 +1640,12 @@ def build_chapter_3(doc: Document) -> None:
     )
     add_list_item(
         doc, "- ", "",
-        "Positional FSM nâng tỷ lệ đúng khuôn dạng Việt Nam từ 0% lên 100% ở ảnh ban ngày (CER = 0,00%, 42,73 ms) và giữ đúng quy cách trên mọi mẫu đọc đúng.",
+        "Positional FSM nâng tỷ lệ đúng khuôn dạng Việt Nam từ 0% lên 100% ở ảnh ban ngày (CER = 0,00%, 52,27 ms) và giữ đúng quy cách trên mọi mẫu đọc đúng.",
         space_after=5.0,
     )
     add_list_item(
         doc, "- ", "",
-        "Trên ảnh nghiêng 8,5 độ, bước xoay Canny làm giảm nhẹ độ chính xác từ 73,3% xuống 66,7% (CER tăng 16,00% lên 16,80%) do nhiễu nội suy ảnh với mô hình cct\u2011xs\u2011v2.",
+        "Trên ảnh nghiêng 8,5 độ, cơ chế chỉ bật xoay Canny khi góc > 12 độ và chênh tin cậy > +5% giúp tránh nhiễu nội suy, giữ vững 73,3% (CER 16,00%, 37,67 ms).",
         space_after=5.0,
     )
     add_list_item(
@@ -1684,8 +1684,8 @@ def build_chapter_3(doc: Document) -> None:
     )
     add_p(
         doc,
-        "Bảng 3.11 cho thấy hệ thống chặn an toàn biển Nhật 2955 và đọc đúng 43-G1 ***.34 nghiêng 38° trong 55 ms. "
-        "Tuy nhiên Ca 1, Ca 2 (tin cậy ảo 99,95% dù thiếu 1 số) và Ca 3 (51H thành 11H hợp lệ) chứng minh cần kết hợp đối chiếu loại xe, màu HSV, Levenshtein và bảo vệ xác minh thủ công.",
+        "Bảng 3.11 cho thấy hệ thống chặn an toàn Ca 1 (mã 02 không hợp lệ), biển Nhật 2955 và đọc đúng 43-G1 ***.34 nghiêng 38° trong 55 ms. "
+        "Tuy nhiên Ca 2 (tin cậy ảo 99,95% dù thiếu 1 số) và Ca 3 (51H thành 11H hợp lệ) chứng minh vẫn cần đối chiếu loại xe, màu HSV, Levenshtein và bảo vệ xác minh thủ công.",
         space_before=9.0,
         space_after=6.0,
     )
@@ -1707,7 +1707,7 @@ def build_chapter_4(doc: Document) -> None:
     add_list_item(
         doc, "- ", "",
         "Dịch vụ nhận diện Python 3.11 ONNX CPU: thiết kế theo phương pháp OOP với 6 giao diện ABC, đạt độ trễ 29,6 đến 42,9 ms/ảnh trên CPU; "
-        "tự cài đặt RingBuffer, CooldownFilter, IoU/NMS, HSV, Laplacian, Canny Deskew, Gamma LUT, Positional FSM và Levenshtein DP (đạt 24/24 unit tests).",
+        "tự cài đặt RingBuffer, CooldownFilter, IoU/NMS, HSV, Laplacian, Canny Deskew, Gamma LUT, Positional FSM và Levenshtein DP (đạt 35/35 unit tests).",
     )
     add_list_item(
         doc, "- ", "",
@@ -1734,11 +1734,11 @@ def build_chapter_4(doc: Document) -> None:
     )
     add_list_item(
         doc, "- ", "",
-        "Xoay nắn Canny ở góc nghiêng 8,5 độ còn làm giảm nhẹ độ chính xác từ 73,3% xuống 66,7% trên một mẫu do nhiễu nội suy.",
+        "Độ chính xác trên ảnh ban đêm (73,3%) và biển mờ bẩn, che khuất (66,7%) còn chịu giới hạn của mô hình nhẹ trên CPU với các cặp ký tự dễ nhầm cùng miền (2→7, 3→5, F→G).",
     )
     add_list_item(
         doc, "- ", "",
-        "Nhánh 8 ký tự của FSM còn khả năng nhầm giữa mô tô 4 số và ô tô 5 số khi chữ số đầu bị ốc vít hoặc vật cản che khuất.",
+        "Khi vật cản che mất ký tự nhưng chuỗi còn lại vẫn khớp mã tỉnh hợp lệ (Ca 2 tin cậy ảo 99,95% hoặc Ca 3 góc xiên 51H → 11H), FSM không thể tự phát hiện nếu thiếu đối chiếu lớp 3.",
     )
     add_list_item(
         doc, "- ", "",
@@ -1751,14 +1751,12 @@ def build_chapter_4(doc: Document) -> None:
 
     add_h2(doc, "4.3. Hướng phát triển")
     add_list_item(
-        doc, "1. ", "Siết điều kiện bật xoay ảnh tiền xử lý: ",
-        "Chỉ bật xoay nắn Canny khi góc nghiêng lớn hơn 12 độ và nâng ngưỡng chênh lệch tin cậy từ +1,5% lên +5,0% để giữ nguyên "
-        "mức 73,3% trên nhóm ảnh nghiêng nhẹ.",
+        doc, "1. ", "Tinh chỉnh (fine-tune) OCR trên dữ liệu cổng trường: ",
+        "Thu thập thêm mẫu ban đêm, ngược sáng và biển dính bùn tại bãi xe NTU để tinh chỉnh mô hình OCR nhẹ, giảm tỷ lệ lỗi ký tự CER xuống dưới 5%.",
     )
     add_list_item(
-        doc, "2. ", "Dùng đúng danh sách 63 mã tỉnh và tỷ số khung W/H: ",
-        "Thay dải 11..99 bằng tập 63 mã tỉnh hợp lệ kết hợp tỷ số chiều rộng/cao khung bao của YOLO để phân biệt rõ biển 2 dòng "
-        "xe máy với biển 1 dòng ô tô.",
+        doc, "2. ", "Bỏ phiếu đa khung hình chống tin cậy ảo trên video: ",
+        "Kết hợp bỏ phiếu đa khung hình (temporal voting) trong cửa sổ 7 giây với độ dài hình học biển để loại bỏ ca tin cậy ảo 99,95% khi vật cản che thoáng qua.",
     )
     add_list_item(
         doc, "3. ", "Hiệu chỉnh phối cảnh 4 góc biển số: ",

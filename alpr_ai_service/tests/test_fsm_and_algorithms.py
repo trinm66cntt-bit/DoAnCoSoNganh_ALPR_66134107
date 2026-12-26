@@ -14,6 +14,7 @@ from alpr_ai_service.app.interfaces.alpr_interfaces import IPlateDetector, IPlat
 from alpr_ai_service.app.core.detector import YoloOnnxPlateDetector
 from alpr_ai_service.app.core.pipeline import AlprGatePipeline
 from alpr_ai_service.app.core.postprocessor import VnPlateFsmPostProcessor
+from alpr_ai_service.app.core.preprocessor import PlatePreprocessor
 from alpr_ai_service.app.core.ring_buffer import FrameRingBuffer
 from alpr_ai_service.app.core.session_filter import PlateSessionCooldownFilter
 
@@ -132,6 +133,66 @@ def _run_pipeline_regression_tests() -> None:
     res_car4 = pipe_car4.process_image(frame, enable_preprocess=False, enable_fsm=True, include_images=False)
     assert res_car4["final_plate"] == "95A-0699" and res_car4["vehicle_type_code"] == "LP03", f"CAR4 TYPE FAIL: {res_car4}"
 
+    # (d) Ca 1 bolt-occlusion invalid prefix (02F30122, moto W/H=1.35) must NOT format as car or promote to LP03
+    pipe_ca1 = AlprGatePipeline(detector=_MultiBoxDetector([box1]), ocr_engine=_SeqOcr([("02F30122", 95.2)]))
+    res_ca1 = pipe_ca1.process_image(frame, enable_preprocess=False, enable_fsm=True, include_images=False)
+    assert res_ca1["final_plate"] == "02F30122" and res_ca1["plate_format"] == 3 and res_ca1["vehicle_type_code"] == "LP01", f"CA1 GUARD FAIL: {res_ca1}"
+
+    # (e) Real 2-line rear car plates (valid province + 1 letter + 5 digits) still format as car5 and map to LP03
+    for raw_car, exp_car in (("30A12345", "30A-123.45"), ("51F12345", "51F-123.45")):
+        pipe_rear = AlprGatePipeline(detector=_MultiBoxDetector([box1]), ocr_engine=_SeqOcr([(raw_car, 97.0)]))
+        res_rear = pipe_rear.process_image(frame, enable_preprocess=False, enable_fsm=True, include_images=False)
+        assert res_rear["final_plate"] == exp_car and res_rear["vehicle_type_code"] == "LP03", f"REAR CAR FAIL: {res_rear}"
+
+    # (f) Enhanced-crop override requires > +5.0 confidence margin (not +1.5)
+    dark_frame = np.full((240, 320, 3), 35, dtype=np.uint8)
+    pipe_small_gain = AlprGatePipeline(detector=_MultiBoxDetector([box1]), ocr_engine=_SeqOcr([("79N123456", 90.0), ("79N123458", 93.0)]))
+    res_small = pipe_small_gain.process_image(dark_frame, enable_preprocess=True, enable_fsm=True, include_images=False)
+    assert res_small["final_plate"] == "79-N1 234.56", f"SMALL MARGIN OVERRIDE FAIL: {res_small}"
+
+    pipe_big_gain = AlprGatePipeline(detector=_MultiBoxDetector([box1]), ocr_engine=_SeqOcr([("79N123456", 85.0), ("79N123458", 91.5)]))
+    res_big = pipe_big_gain.process_image(dark_frame, enable_preprocess=True, enable_fsm=True, include_images=False)
+    assert res_big["final_plate"] == "79-N1 234.58", f"BIG MARGIN OVERRIDE FAIL: {res_big}"
+
+
+def _run_deskew_and_province_guard_tests() -> None:
+    prep = PlatePreprocessor()
+    fsm = VnPlateFsmPostProcessor()
+
+    # 1. Canny deskew gate: skip mild skew <= 12 deg (e.g. 8.5 deg), rotate steep skew > 12 deg (15 deg)
+    base_plate = np.full((110, 260, 3), 240, dtype=np.uint8)
+    cv2.rectangle(base_plate, (18, 16), (242, 94), (20, 20, 20), 4)
+    cv2.line(base_plate, (32, 42), (228, 42), (15, 15, 15), 5)
+    cv2.line(base_plate, (32, 70), (228, 70), (15, 15, 15), 5)
+
+    mild_skew = PlatePreprocessor._rotate_image(base_plate, 8.5)
+    out_mild, ang_mild = prep.deskew_plate(mild_skew)
+    assert ang_mild == 0.0 and np.array_equal(out_mild, mild_skew), f"MILD DESKEW SHOULD SKIP: ang={ang_mild}"
+
+    steep_skew = PlatePreprocessor._rotate_image(base_plate, 15.0)
+    out_steep, ang_steep = prep.deskew_plate(steep_skew)
+    assert abs(ang_steep) > 12.0 and not np.array_equal(out_steep, steep_skew), f"STEEP DESKEW SHOULD ROTATE: ang={ang_steep}"
+
+    # 2. Official 63-province + 80 prefix set (81 codes) rejects invalid prefixes across all branches
+    assert len(fsm.VALID_PROVINCES) == 81
+    for bad_prov in ("02", "13", "42", "44", "87", "96"):
+        for sample in (f"{bad_prov}F30122", f"{bad_prov}N112345", f"{bad_prov}A1234", f"{bad_prov}MD12345"):
+            r = fsm.normalize_and_repair(sample, aspect_ratio=1.35)
+            assert r["valid_vn"] is False and r["final_plate"] == sample and r["plate_format"] == 3 and r["is_ev_series"] is False, (
+                f"INVALID PROVINCE NOT REJECTED ({sample}): {r}"
+            )
+
+    # 3. Valid edge prefixes (11, 29, 40, 41, 43, 50, 59, 79, 80, 99) and 2-line rear cars pass cleanly
+    for ok_prov in ("11", "29", "40", "41", "43", "50", "59", "79", "80", "99"):
+        r_moto = fsm.normalize_and_repair(f"{ok_prov}N112345", aspect_ratio=1.4)
+        assert r_moto["valid_vn"] is True and r_moto["final_plate"] == f"{ok_prov}-N1 123.45", f"VALID MOTO FAIL: {r_moto}"
+        r_car = fsm.normalize_and_repair(f"{ok_prov}A12345", aspect_ratio=1.4)
+        assert r_car["valid_vn"] is True and r_car["final_plate"] == f"{ok_prov}A-123.45", f"VALID CAR FAIL: {r_car}"
+
+    for raw_car, exp_car in (("30A12345", "30A-123.45"), ("51F12345", "51F-123.45")):
+        r_rear = fsm.normalize_and_repair(raw_car, aspect_ratio=1.35)
+        assert r_rear["valid_vn"] is True and r_rear["final_plate"] == exp_car and r_rear["plate_format"] == 1, f"REAR CAR FSM FAIL: {r_rear}"
+
 
 def run_all_tests() -> None:
     fsm = VnPlateFsmPostProcessor()
@@ -187,8 +248,9 @@ def run_all_tests() -> None:
     # 6. Multi-frame synthetic video pipeline & session deduplication test
     _run_synthetic_video_dedup_test()
     _run_pipeline_regression_tests()
+    _run_deskew_and_province_guard_tests()
 
-    print("ALL_UNIT_TESTS_PASSED: FSM(9/9) + Levenshtein + IoU/NMS + RingBuffer + CooldownFilter + VideoDedup")
+    print("ALL_UNIT_TESTS_PASSED: FSM(9/9) + Levenshtein + IoU/NMS + RingBuffer + CooldownFilter + VideoDedup + OptionB")
 
 
 if __name__ == "__main__":

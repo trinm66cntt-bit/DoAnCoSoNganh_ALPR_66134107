@@ -140,7 +140,7 @@ class AlprGatePipeline:
                 enh_text, enh_conf = self._ocr.recognize_plate(dprep["enhanced_crop"])
                 enh_clean = enh_text.strip()
                 if enh_clean and (
-                    enh_conf > cconf + 1.5
+                    enh_conf > cconf + 5.0
                     or len(VnPlateFsmPostProcessor.strip_plate(enh_clean)) > len(VnPlateFsmPostProcessor.strip_plate(ctext))
                 ):
                     ctext, cconf = enh_clean, enh_conf
@@ -164,24 +164,27 @@ class AlprGatePipeline:
             post_plate = fsm_res["post_processed_plate"]
             final_plate = fsm_res["final_plate"]
             plate_format = fsm_res["plate_format"]
+            valid_vn = bool(fsm_res.get("valid_vn", False))
             dual_cands = fsm_res["dual_candidates"]
             top_cands = fsm_res["top_candidates"]
-            fuel_type = 2 if (fsm_res["is_ev_series"] and best["vehicle_type_code"] == "LP01") else 1
+            fuel_type = 2 if (valid_vn and fsm_res["is_ev_series"] and best["vehicle_type_code"] == "LP01") else 1
         else:
             post_plate = chosen_text
             final_plate = chosen_text
             plate_format = 3
+            valid_vn = False
             dual_cands = []
             top_cands = []
             fuel_type = 1
 
-        # Refine vehicle_type_code from plate format (car5/car4 -> LP03 even on 2-line rear car plate)
+        # Refine vehicle_type_code only when FSM confirms a valid Vietnamese plate format
         vehicle_type_code = best["vehicle_type_code"]
-        stripped_len = len(VnPlateFsmPostProcessor.strip_plate(final_plate))
-        if stripped_len in (7, 8) and "-" in final_plate and final_plate.index("-") == 3:
-            vehicle_type_code = "LP03"
-        elif stripped_len == 9:
-            vehicle_type_code = "LP01"
+        if valid_vn:
+            stripped_len = len(VnPlateFsmPostProcessor.strip_plate(final_plate))
+            if stripped_len in (7, 8) and "-" in final_plate and final_plate.index("-") == 3:
+                vehicle_type_code = "LP03"
+            elif stripped_len == 9 or (stripped_len == 8 and "-" in final_plate and final_plate.index("-") == 2):
+                vehicle_type_code = "LP01"
 
         latency_ms = int(round((time.perf_counter() - t0) * 1000))
         return {

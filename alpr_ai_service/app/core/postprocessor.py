@@ -9,7 +9,8 @@ class VnPlateFsmPostProcessor(IPlatePostProcessor):
     combined with space-optimized Dynamic Programming Levenshtein (O(L) space, SOT320).
     """
 
-    VALID_PROVINCES = set(range(11, 100))
+    # Official 63 provinces/cities + central code 80 (81 valid prefixes under TT58/2020 & TT24/2023)
+    VALID_PROVINCES = set(range(11, 100)) - {13, 42, 44, 45, 46, 87, 91, 96}
     LEGACY_HCMC_MOTO_PROVINCES = {53, 54, 55, 56, 57, 58}
     BANNED_SERI = {"I", "J", "O", "Q", "W"}
 
@@ -153,17 +154,30 @@ class VnPlateFsmPostProcessor(IPlatePostProcessor):
         if len(cleaned) > 9:
             cleaned = cleaned[:9]
 
-        # Repair province code (pos 0, 1)
+        # Repair province code (pos 0, 1) and series letter (pos 2)
         p0 = self._fix_digit(cleaned[0])
         p1 = self._fix_digit(cleaned[1])
         prov_str = p0 + p1
         prov_num = int(prov_str) if prov_str.isdigit() else 0
         c2 = self._fix_letter(cleaned[2])
 
+        # Enforce official 63-province (+80) prefix set and valid series letter across ALL branches
+        if prov_num not in self.VALID_PROVINCES or not c2.isalpha() or c2 in self.BANNED_SERI:
+            return {
+                "post_processed_plate": cleaned,
+                "final_plate": cleaned,
+                "plate_format": 3,
+                "valid_vn": False,
+                "dual_candidates": [],
+                "top_candidates": self.suggest_top_candidates(cleaned, active_plates),
+                "is_ev_series": False,
+            }
+
         dual_candidates: List[str] = []
         plate_format = 1
         mode = "other"
         fixed = cleaned
+        tail = ""
 
         if len(cleaned) == 9:
             # Motorbike 5-digit: TT58 (DD + L + D + DDDDD) or TT24/2023 (DD + L + L + DDDDD)
@@ -182,15 +196,16 @@ class VnPlateFsmPostProcessor(IPlatePostProcessor):
                     alt_raw = prov_str + c2 + alt_c3 + tail
                     dual_candidates.append(self._format_plate(alt_raw, "moto5"))
             # Also emit alternate province when pos 0 was 'Z' (7 vs 2)
-            if cleaned[0] == "Z":
+            if cleaned[0] == "Z" and int("2" + p1) in self.VALID_PROVINCES:
                 alt_raw = "2" + p1 + c2 + c3 + tail
                 dual_candidates.append(self._format_plate(alt_raw, "moto5"))
 
         elif len(cleaned) == 8:
             c3 = cleaned[3]
-            is_moto4 = (
-                aspect_ratio < 2.1
-                and (prov_num in self.LEGACY_HCMC_MOTO_PROVINCES or c3.isalpha())
+            is_square_plate = aspect_ratio < 2.1
+            is_moto4 = is_square_plate and (
+                prov_num in self.LEGACY_HCMC_MOTO_PROVINCES
+                or (c3.isalpha() and c3 not in self.BANNED_SERI)
             )
             if is_moto4:
                 if c3 in self.BANNED_SERI:
@@ -211,6 +226,24 @@ class VnPlateFsmPostProcessor(IPlatePostProcessor):
             mode = "car4"
             plate_format = 3
 
+        valid_vn = (
+            prov_num in self.VALID_PROVINCES
+            and c2.isalpha()
+            and c2 not in self.BANNED_SERI
+            and mode in {"moto5", "moto4", "car5", "car4"}
+            and tail.isdigit()
+        )
+        if not valid_vn:
+            return {
+                "post_processed_plate": cleaned,
+                "final_plate": cleaned,
+                "plate_format": 3,
+                "valid_vn": False,
+                "dual_candidates": [],
+                "top_candidates": self.suggest_top_candidates(cleaned, active_plates),
+                "is_ev_series": False,
+            }
+
         primary_formatted = self._format_plate(fixed, mode)
         final_plate = primary_formatted
 
@@ -223,13 +256,6 @@ class VnPlateFsmPostProcessor(IPlatePostProcessor):
                         final_plate = active_norm[self.strip_plate(alt)]
                         plate_format = 2 if final_plate[4:5].isalpha() else 1
                         break
-
-        valid_vn = (
-            prov_num in self.VALID_PROVINCES
-            and c2.isalpha()
-            and c2 not in self.BANNED_SERI
-            and mode in {"moto5", "moto4", "car5", "car4"}
-        )
 
         is_ev_series = len(fixed) >= 4 and fixed[2:4] in {"MD", "AA", "AB", "AC"} and mode == "moto5"
         top_cands = self.suggest_top_candidates(final_plate, active_plates, max_dist=2, top_k=3)
